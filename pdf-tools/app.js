@@ -483,6 +483,210 @@ async function scanLook(it, look) {
   return { ...it, bytes, bmp };
 }
 
+/* ---------- 頁面編輯器：左側工具列、上方設定列、中間頁面 ---------- */
+const MARKS = {   // 名稱、快捷鍵、圖示、滑鼠移過去的說明
+  select: ['選取', 'V', 'M6 3l12 9-5.500 1.200L16 20l-2.600 1.100-3.400-6.700L6 18z', '移動、縮放或刪除已加上的東西'],
+  text: ['加入文字', 'T', 'M5 7V4h14v3M12 4v16M9 20h6', '在頁面上點一下就能打字'],
+  mark: ['螢光筆', 'H', 'M8 14l8-10 4 3-7 10H9zM9 17l-2 3H4l2.500-4M13 21h7', '拖曳標出重點'],
+  ink: ['手寫', 'D', 'M4 20l1.500-5L16 4.500l3.500 3.500L9 18.500zM14 6.500l3.500 3.500', '用滑鼠或手寫筆畫線'],
+  rect: ['方框', 'R', 'M4 6h16v12H4z', '可選空心或實心'],
+  oval: ['圓框', 'O', 'M12 5.500c5 0 8.500 3 8.500 6.500s-3.500 6.500-8.500 6.500S3.500 15.500 3.500 12 7 5.500 12 5.500z', '可選空心或實心'],
+  line: ['直線', 'L', 'M5 19L19 5', '按住 Shift 可畫水平或垂直線'],
+  arrow: ['箭頭', 'A', 'M5 19L19 5M10 5h9v9', '從起點拖曳到要指的地方'],
+  check: ['打勾', 'C', 'M4 13l5 5L20 6', '在頁面上點一下放上勾號'],
+  image: ['加入圖片', 'I', 'M4 5h16v14H4zM4 16l5-5 4 4 3-2 4 3M15 9h1', '從這台電腦選一張圖片'],
+  sign: ['簽名', 'S', 'M3 18c4-9 7-12 8-9s-5 9-2 9 3-4 5-4 1 3 6 2M4 21h16', '手寫、打字或用簽名圖片'],
+  mosaic: ['馬賽克', 'M', 'M4 4h16v16H4zM9.300 4v16M14.700 4v16M4 9.300h16M4 14.700h16M5 5l3 3M10.500 10.500l3 3M16 16l3 3M16 5l3 3M5 16l3 3', '遮住個資，存檔後無法還原'],
+  black: ['塗黑', 'B', 'M4 7h16v10H4zM5 9h14M5 11h14M5 13h14M5 15h14', '用黑色蓋掉個資，存檔後無法還原'],
+  crop: ['框選範圍', 'K', 'M7 3v14h14M3 7h14v14', '拖曳框出要保留的範圍']
+};
+const HIDE = ['mosaic', 'black'], SHAPE = ['rect', 'oval'], LINES = ['line', 'arrow'], SCALE = ['text', 'image'], SWATCH = ['#c2185b', '#d32f2f', '#1a5fb4', '#1b7f4b', '#ffd400', '#222222', '#ffffff'];
+const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const secret = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+/* 只取每格的平均顏色，再把格子隨機打散並加雜訊，所以無法從馬賽克推回原本的字 */
+function mosaic(src, x, y, w, h, cell, rnd) {
+  const cols = Math.max(1, Math.round(w / cell)), rows = Math.max(1, Math.round(h / cell)), [s, g] = canvas(cols, rows); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, cols, rows); g.drawImage(src, x, y, w, h, 0, 0, cols, rows);
+  const im = g.getImageData(0, 0, cols, rows), a = im.data, n = cols * rows;
+  for (let i = n - 1; i >= 0; i--) { const j = Math.floor(rnd() * (i + 1)), dim = rnd() * 60; for (let c = 0; c < 3; c++) { const t = a[i * 4 + c]; a[i * 4 + c] = a[j * 4 + c] - dim; a[j * 4 + c] = t; } a[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); const [c, d] = canvas(Math.max(1, w), Math.max(1, h)); d.imageSmoothingEnabled = false; d.drawImage(s, 0, 0, c.width, c.height); return c;
+}
+function paintMark(o, W, H, k, base) {
+  const w = Math.max(2, o.w * W * k), h = Math.max(2, o.h * H * k);
+  if (o.type === 'mosaic') { const q = base.width / W; return mosaic(base, o.x * base.width, o.y * base.height, Math.max(1, o.w * base.width), Math.max(1, o.h * base.height), o.cell * q, seeded(o.seed)); }
+  const c = el('canvas', { width: Math.ceil(w), height: Math.ceil(h) }), g = c.getContext('2d'), L = (o.line || 0) * k; g.strokeStyle = g.fillStyle = o.color || '#000'; g.lineWidth = L; g.lineCap = g.lineJoin = 'round';
+  if (o.type === 'text') { const t = textCanvas(o.text, { ...o, k }); g.drawImage(t.c, 0, 0, w, h); }
+  else if (o.type === 'image') g.drawImage(o.pic, 0, 0, w, h);
+  else if (SHAPE.includes(o.type)) { const p = o.fill ? 0 : L / 2; g.lineJoin = 'miter'; g.globalAlpha = o.fill ? o.op : 1; g.beginPath(); if (o.type === 'rect') g.rect(p, p, Math.max(0, w - 2 * p), Math.max(0, h - 2 * p)); else g.ellipse(w / 2, h / 2, Math.max(0, w / 2 - p), Math.max(0, h / 2 - p), 0, 0, 7); o.fill ? g.fill() : g.stroke(); }
+  else if (o.type === 'mark') { g.globalAlpha = .38; g.fillRect(0, 0, w, h); }
+  else if (o.type === 'black') { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); }
+  else if (o.type === 'ink') { g.beginPath(); o.pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * w, y * h)); g.stroke(); }
+  else if (LINES.includes(o.type)) {
+    const [x1, y1, x2, y2] = o.ends.map((v, i) => i % 2 ? (v - o.y) * H * k : (v - o.x) * W * k), a = Math.atan2(y2 - y1, x2 - x1), r = o.type === 'arrow' ? Math.min(head(o) * k, Math.hypot(x2 - x1, y2 - y1)) : 0;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(a) * r * .7, y2 - Math.sin(a) * r * .7); g.stroke();
+    if (r) { g.beginPath(); g.moveTo(x2, y2); for (const d of [.42, -.42]) g.lineTo(x2 - Math.cos(a + d) * r, y2 - Math.sin(a + d) * r); g.fill(); }
+  }
+  return c;
+}
+const head = o => 6 + o.line * 3;
+/* 有馬賽克或塗黑時，整份先轉成圖片再遮，原本的文字和影像不會留在新檔案裡 */
+function editRun(tag, empty) {
+  return async ([it], o, objs) => {
+    const all = objs.flatMap(a => a || []); if (!all.length) throw new Oops(empty); const name = `${cleanName(it.name)}_${tag}.pdf`;
+    if (all.some(b => HIDE.includes(b.type))) {
+      const vps = []; for (let n = 0; n < it.pages; n++) vps.push(await viewOf(it, n));
+      const bytes = await flatPdf(it, 2600, .9, (g, W, H, n) => { for (const b of objs[n] || []) {
+        if (HIDE.includes(b.type)) { const x = Math.floor(b.x * W), y = Math.floor(b.y * H), w = Math.ceil((b.x + b.w) * W) - x, h = Math.ceil((b.y + b.h) * H) - y; if (b.type === 'black') { g.fillStyle = '#000'; g.fillRect(x, y, w, h); } else g.drawImage(mosaic(g.canvas, x, y, w, h, b.cell * W / vps[n].width, secret), x, y, w, h); }
+        else g.drawImage(paintMark(b, vps[n].width, vps[n].height, W / vps[n].width), b.x * W, b.y * H, b.w * W, b.h * H);
+      } });
+      return { files: [[name, bytes]], notes: ['整份已轉成圖片，馬賽克和塗黑底下的內容已經刪除，無法還原。文字也不能再選取，需要搜尋時可以再做「文字辨識 OCR」。', '請逐頁檢查，確認每一處個資都有遮到。檔名如果含有個資，也請一併修改。'] };
+    }
+    const doc = await whole(it);
+    for (const [n, list] of objs.entries()) for (const b of list || []) { const vp = await viewOf(it, n); stamp(doc.getPages()[n], vp, await doc.embedPng(await png(paintMark(b, vp.width, vp.height, 3))), b); }
+    return { files: [[name, await finish(doc)]], notes: all.some(b => SHAPE.includes(b.type) && b.fill) ? ['實心圖形只是蓋在上面，底下的文字仍可能被複製出來。如果是要遮個資，請改用「馬賽克」或「塗黑」。'] : [] };
+  };
+}
+function toolIcon(id, d = MARKS[id][2]) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; }
+function stage(it, tool, box, changed) {
+  const objs = [], many = tool.marks.length > 1, first = tool.marks[0], cache = new WeakMap();
+  const pen = { text: { size: 16, color: '#222222', bold: false }, check: { size: 20, color: '#c2185b' }, mark: { color: '#ffd400' }, ink: { color: '#1a5fb4', line: 2.5 }, rect: { color: '#c2185b', line: 2.5, fill: false, op: 1 }, oval: { color: '#c2185b', line: 2.5, fill: false, op: 1 }, line: { color: '#c2185b', line: 2.5 }, arrow: { color: '#c2185b', line: 2.5 }, mosaic: { cell: 10 }, black: {}, crop: {} };
+  let n = 0, mode = tool.id === 'edit' || first === 'sign' ? 'select' : first, sel = null, vp, base, z = 1, run = 0, shown = '', typing = null, tap = {}, at = 0; const states = [[]];
+  const here = () => objs[n] ||= [], idle = () => mode === 'select';
+  const props = el('div', { className: 'eprops' }), hint = el('div', { className: 'ehint' }), rail = el('div', { className: 'rail', role: 'toolbar', ariaLabel: '編輯工具', ariaOrientation: 'vertical' }), panel = el('div', { className: 'panel', hidden: true }), sheet = el('div', { className: 'sheet' }), desk = el('div', { className: 'desk' }, sheet), tag = el('div', { className: 'etag', role: 'tooltip', hidden: true });
+  const small = (t, title, id, onclick) => { const b = el('button', { id, onclick, title }, t.length > 2 ? toolIcon(null, t) : t); b.setAttribute('aria-label', title); return b; };
+  const pageNo = el('input', { type: 'number', min: 1, max: it.pages, id: 'pgn', ariaLabel: '頁碼' }), pct = el('span', { className: 'pct' });
+  pageNo.onchange = () => go(Math.max(1, Math.min(it.pages, Math.round(+pageNo.value) || 1)) - 1);
+  const acts = el('div', { className: 'eacts' }, small('M9 7L4 12l5 5M4 12h10a5.500 5.500 0 0 1 0 8h-2', '復原（Ctrl+Z）', 'eun', () => step(-1)), small('M15 7l5 5-5 5M20 12H10a5.500 5.500 0 0 0 0 8h2', '重做（Ctrl+Y）', 'ere', () => step(1)), small('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', '刪除選取的東西（Delete）', 'del', () => remove())), views = el('div', { className: 'eacts' }, el('span', { className: 'grp' }, small('−', '縮小', 'zo', () => zoom(z / 1.25)), pct, small('+', '放大', 'zi', () => zoom(z * 1.25)), small('M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3', '讓頁面符合視窗寬度', 'zf', () => zoom(fit()))), el('span', { className: 'grp' }, small('‹', '上一頁', 'pv', () => go(n - 1)), pageNo, `/ ${it.pages}`, small('›', '下一頁', 'nx', () => go(n + 1))));
+
+  /* 復原與重做 */
+  const snap = () => objs.map(l => (l || []).map(b => ({ ...b })));
+  const commit = () => { states.length = at + 1; states.push(snap()); at++; changed(); paint(); };
+  const step = d => { if (typing) typing(); if (at + d < 0 || at + d >= states.length) return; at += d; objs.length = 0; for (const l of states[at]) objs.push((l || []).map(b => ({ ...b }))); sel = null; changed(); paint(); };
+  const add = b => { if (tool.id === 'crop') here().length = 0; here().push(b); sel = b; commit(); };
+  const remove = () => { if (!sel) return; here().splice(here().indexOf(sel), 1); sel = null; commit(); };
+  const drop = (c, w, extra) => { const W = Math.min(w, vp.width * .8), H = W * c.height / c.width, d = desk.getBoundingClientRect(), s = sheet.getBoundingClientRect(), cy = Math.max(.1, Math.min(.9, (d.top + d.height / 2 - s.top) / s.height)); mode = 'select'; add({ type: 'image', pic: c, x: .5 - W / vp.width / 2, y: Math.max(0, cy - H / vp.height / 2), w: W / vp.width, h: H / vp.height, ...extra }); };
+  const fitText = b => { const t = textCanvas(b.text || ' ', { ...b, k: 4 }); b.w = t.w / vp.width; b.h = t.h / vp.height; };
+  const setEnds = (b, e) => { const m = (b.type === 'arrow' ? head(b) * .6 : 0) + b.line, mx = m / vp.width, my = m / vp.height; b.ends = e; b.x = Math.min(e[0], e[2]) - mx; b.y = Math.min(e[1], e[3]) - my; b.w = Math.abs(e[0] - e[2]) + 2 * mx; b.h = Math.abs(e[1] - e[3]) + 2 * my; };
+
+  /* 左側工具列 */
+  function pick(m) {
+    if (typing) typing(); hideTag();
+    if (m === 'image') { const f = el('input', { type: 'file', accept: 'image/*' }); f.onchange = async () => { if (!f.files[0]) return; try { drop(await createImageBitmap(f.files[0]), 200); } catch { say('無法讀取這張圖片。', 5000); } }; f.click(); return; }
+    if (m === 'sign') return signPad();
+    mode = m; if (sel && m !== 'select') sel = null; paint();
+  }
+  const hideTag = () => tag.hidden = true;
+  function showTag(b, m) { const r = b.getBoundingClientRect(); tag.replaceChildren(el('b', { textContent: `${MARKS[m][0]}（${MARKS[m][1]}）` }), MARKS[m][3]); tag.hidden = false; tag.style.left = r.right + 10 + 'px'; tag.style.top = r.top + r.height / 2 + 'px'; }
+  for (const m of many ? ['select', ...tool.marks] : []) {
+    const b = el('button', { id: 'mk-' + m, onclick: () => pick(m) }, toolIcon(m)); b.setAttribute('aria-label', MARKS[m][0]); b.setAttribute('aria-keyshortcuts', MARKS[m][1]); b.onpointerenter = e => { if (e.pointerType !== 'touch') showTag(b, m); }; b.onpointerleave = hideTag; b.onfocus = () => { if (b.matches(':focus-visible')) showTag(b, m); }; b.onblur = hideTag;
+    if (['rect', 'check', 'mosaic'].includes(m) && tool.id === 'edit') b.classList.add('gap'); b.mark = m; rail.append(b);
+  }
+
+  /* 上方設定列：跟著目前的工具或選到的東西改變 */
+  function props_() {
+    const t = sel?.type === 'image' ? 'image' : sel?.type || mode, key = t + '|' + (sel ? here().indexOf(sel) + '/' + at : '-') + '|' + (sel || pen[t])?.fill; if (key === shown) return; shown = key;
+    const src = sel || pen[t] || {}, put = (o, done = true) => { if (pen[t]) Object.assign(pen[t], o); if (sel) { Object.assign(sel, o); if (sel.type === 'text') fitText(sel); if (sel.ends) setEnds(sel, sel.ends); done ? (states.length = at + 1, states.push(snap()), at++, changed()) : 0; shown = ''; if (!done) shown = key; } paint(); };
+    const kids = [el('b', { textContent: tool.marks.length === 1 && !sel ? MARKS[first][0] : (MARKS[t] || MARKS.image)[0] })], choose = (label, id, k, list) => { const s = el('select', { id }, ...list.map(([v, n]) => new Option(n, v))); s.value = String(src[k]); if (s.selectedIndex < 0) { s.prepend(new Option(String(src[k]), src[k])); s.selectedIndex = 0; } s.onchange = () => put({ [k]: +s.value }); return el('label', {}, label, s); };
+    if (first === 'sign' && !many) kids.push(el('button', { id: 'mk-sign', textContent: '加入簽名', onclick: signPad }));
+    if (SHAPE.includes(t)) kids.push(el('span', { className: 'seg', role: 'group', ariaLabel: '填滿方式' }, ...[['空心', false], ['實心', true]].map(([n, v]) => { const b = el('button', { textContent: n, id: v ? 'solid' : 'hollow', onclick: () => { put({ fill: v }); shown = ''; props_(); } }); b.setAttribute('aria-pressed', !!src.fill === v); return b; })));
+    if ('color' in src && t !== 'black') {
+      const c = el('input', { type: 'color', value: src.color, id: 'pen', ariaLabel: '自訂顏色', title: '自訂顏色' }); c.oninput = () => put({ color: c.value }, false); c.onchange = () => put({ color: c.value });
+      kids.push(el('span', { className: 'sw', role: 'group', ariaLabel: '顏色' }, ...SWATCH.map((v, i) => { const b = el('button', { onclick: () => { put({ color: v }); c.value = v; }, title: ['桃紅', '紅', '藍', '綠', '黃', '黑', '白'][i] }); b.setAttribute('aria-label', b.title); b.style.background = v; return b; }), c));
+    }
+    if (t === 'text' || t === 'check') { const s = el('input', { type: 'number', value: src.size, min: 6, max: 200, id: 'txts' }); s.onchange = () => put({ size: Math.max(6, Math.min(200, +s.value || 16)) }); kids.push(el('label', {}, '大小', s)); }
+    if (t === 'text') { const b = el('button', { textContent: '粗體', id: 'txtb', onclick: () => { put({ bold: !(sel || pen.text).bold }); shown = ''; props_(); } }); b.setAttribute('aria-pressed', !!src.bold); kids.push(b); }
+    if ('line' in src && !src.fill) kids.push(choose('粗細', 'pline', 'line', [['1', '細'], ['2.5', '中'], ['4', '粗'], ['7', '特粗']]));
+    if (SHAPE.includes(t) && src.fill) kids.push(choose('濃度', 'pop', 'op', [['1', '不透明'], ['0.6', '半透明'], ['0.3', '淡']]));
+    if (t === 'mosaic') kids.push(choose('格子', 'pcell', 'cell', [['6', '小'], ['10', '中'], ['16', '大']]));
+    props.replaceChildren(...kids);
+    hint.textContent = HIDE.includes(t) ? '存檔時整份會轉成圖片，遮住的內容會真的刪除，不能還原。' : SHAPE.includes(t) && src.fill ? '實心圖形只是蓋在上面，底下的字仍能被複製。遮個資請用「馬賽克」或「塗黑」。' : sel ? (t === 'text' ? '點兩下修改文字。' : '') + '拖曳可以移動，拉圓點改大小，按 Delete 刪除。' : t === 'select' ? (many ? '從左邊選工具，或點選頁面上已加的東西來移動、改大小。' : '簽名放上去之後，可以拖曳位置、拉圓點改大小。') : MARKS[t][3] + '。'; 
+  }
+
+  /* 直接在頁面上打字 */
+  function type(b, fresh) {
+    if (typing) typing(); sel = b; mode = 'select'; const s = sheet.clientWidth / vp.width, was = b.text, t = el('textarea', { className: 'tx', value: b.text, id: 'txt', ariaLabel: '文字內容', spellcheck: false, wrap: 'off' });
+    const size = () => { b.text = t.value; fitText(b); t.style.cssText = `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * vp.width * s + b.size * s * 1.5}px;height:${b.h * vp.height * s + 4}px;font:${b.bold ? 700 : 400} ${b.size * s}px/1.35 ${FONT};color:${b.color};padding:0 ${b.size * s * .1}px`; };
+    typing = () => { typing = null; t.onblur = null; t.remove(); if (!b.text.trim()) { here().splice(here().indexOf(b), 1); if (sel === b) sel = null; if (!fresh) commit(); else paint(); } else if (fresh || b.text !== was) commit(); else paint(); };
+    t.oninput = size; t.onblur = () => typing?.(); t.onpointerdown = e => e.stopPropagation(); t.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); typing?.(); box.focus({ preventScroll: true }); } };
+    sheet.append(t); size(); paint(); t.focus({ preventScroll: true }); t.select();
+  }
+  function signPad() {
+    const pad = el('canvas', { width: 900, height: 300, className: 'pad' }), g = pad.getContext('2d'), name = el('input', { type: 'text', placeholder: '或在這裡打上姓名', ariaLabel: '用打字的簽名', id: 'sgname' }), pic = el('input', { type: 'file', accept: 'image/*', ariaLabel: '簽名圖片', id: 'sgpic' }); let on = false, used = false;
+    g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#1a2a6c'; const pt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 900 / r.width, (e.clientY - r.top) * 300 / r.height]; };
+    pad.onpointerdown = e => { on = used = true; pad.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); }; pad.onpointermove = e => { if (on) { g.lineTo(...pt(e)); g.stroke(); } }; pad.onpointerup = () => on = false;
+    const use = async () => {
+      let c = pad;
+      if (pic.files[0]) { try { const b = await createImageBitmap(pic.files[0]), k = Math.min(1, 1200 / b.width); c = el('canvas', { width: b.width * k, height: b.height * k }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), a = im.data; for (let i = 0; i < a.length; i += 4) { const y = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i + 3] = Math.min(a[i + 3], Math.max(0, Math.min(255, (215 - y) * 4))); } x.putImageData(im, 0, 0); } catch { return say('無法讀取這張圖片。', 5000); } }
+      else if (name.value.trim()) c = textCanvas(name.value.trim(), { size: 40, color: '#1a2a6c' }).c; else if (!used) return say('請先手寫、打字或選一張簽名圖片。', 5000);
+      const t = trim(c); if (!t) return say('沒有讀到簽名，請再試一次。', 5000); panel.hidden = true; say(''); drop(t, 150);
+    };
+    panel.replaceChildren(el('p', { textContent: '用滑鼠或手指在框裡簽名' }), pad, el('div', { className: 'set' }, name, el('label', {}, '或選擇簽名圖片（白底會自動去除）', pic)), el('div', { className: 'bar' }, el('button', { className: 'go', textContent: '放到頁面上', id: 'sguse', onclick: use }), el('button', { textContent: '重寫', onclick: () => { g.clearRect(0, 0, 900, 300); used = false; } }), el('button', { textContent: '取消', onclick: () => panel.hidden = true }))); panel.hidden = false; panel.scrollIntoView({ block: 'nearest' });
+  }
+
+  function paint() {
+    if (!base) return; sheet.querySelectorAll('.ob').forEach(x => x.remove()); const tx = sheet.querySelector('.tx');
+    for (const b of here()) {
+      if (typing && b === sel && tx) continue; const d = el('div', { className: 'ob' + (b === sel ? ' on' : '') + (b.type === 'crop' ? ' crop' : '') }); d.style.cssText = `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%`;
+      if (b.type !== 'crop') { const { pic, ...rest } = b, key = JSON.stringify(b.type === 'mosaic' ? rest : { ...rest, x: 0, y: 0, ends: b.ends?.map((v, i) => +(v - (i % 2 ? b.y : b.x)).toFixed(6)) }); let c = cache.get(b); if (c?.key !== key) cache.set(b, c = { key, c: paintMark(b, vp.width, vp.height, 2, base) }); d.append(c.c); }
+      if (b === sel) for (const h of LINES.includes(b.type) ? ['a', 'b'] : SCALE.includes(b.type) ? ['nw', 'ne', 'sw', 'se'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) { const i = el('i'); i.dataset.h = h; if (h.length === 1 && 'ab'.includes(h)) { const j = h === 'a' ? 0 : 2; i.style.left = (b.ends[j] - b.x) / b.w * 100 + '%'; i.style.top = (b.ends[j + 1] - b.y) / b.h * 100 + '%'; } d.append(i); }
+      d.ob = b; sheet.append(d);
+    }
+    sheet.classList.toggle('draw', !idle()); for (const b of rail.children) b.setAttribute('aria-pressed', b.mark === mode); $('del') && ($('del').disabled = !sel, $('eun').disabled = !at, $('ere').disabled = at === states.length - 1); props_();
+  }
+  sheet.onpointerdown = e => {
+    if (e.button) return; if (typing) typing(); const r = sheet.getBoundingClientRect(), C = v => Math.max(0, Math.min(1, v)), X = v => C((v - r.left) / r.width), Y = v => C((v - r.top) / r.height), x0 = X(e.clientX), y0 = Y(e.clientY), hit = e.target.closest('.ob')?.ob, h = e.target.dataset?.h;
+    e.preventDefault(); box.focus({ preventScroll: true }); let move, moved = false, fresh = null;
+    if (hit?.type === 'text' && idle() && !h && tap.b === hit && e.timeStamp - tap.t < 450) { tap = {}; return type(hit); } tap = { b: hit, t: e.timeStamp };
+    if (hit && (idle() || hit === sel)) {
+      sel = hit; const s = { ...hit }; paint();
+      move = (x, y, v) => {
+        if (!h) { const dx = x - x0, dy = y - y0; hit.x = s.x + dx; hit.y = s.y + dy; if (s.ends) hit.ends = s.ends.map((q, i) => q + (i % 2 ? dy : dx)); }
+        else if (s.ends) setEnds(hit, h === 'a' ? [x, y, s.ends[2], s.ends[3]] : [s.ends[0], s.ends[1], x, y]);
+        else if (SCALE.includes(hit.type)) { const k = Math.max(.08, (h.includes('e') ? x - s.x : s.x + s.w - x) / s.w); if (hit.type === 'text') { hit.size = Math.max(6, Math.min(200, Math.round(s.size * k))); fitText(hit); } else { hit.w = s.w * k; hit.h = s.h * k; } if (h.includes('w')) hit.x = s.x + s.w - hit.w; if (h.includes('n')) hit.y = s.y + s.h - hit.h; }
+        else { if (h.includes('e')) hit.w = Math.max(.006, x - s.x); if (h.includes('s')) hit.h = Math.max(.004, y - s.y); if (h.includes('w')) { hit.x = Math.min(x, s.x + s.w - .006); hit.w = s.x + s.w - hit.x; } if (h.includes('n')) { hit.y = Math.min(y, s.y + s.h - .004); hit.h = s.y + s.h - hit.y; } }
+      };
+    } else if (idle()) { sel = null; paint(); return; }
+    else if (mode === 'text' || mode === 'check') { const b = { type: 'text', text: mode === 'check' ? '✓' : '', ...pen[mode], x: x0, y: y0 }; fitText(b); b.y = Math.max(0, y0 - b.h / 2); if (mode === 'check') { b.x = Math.max(0, x0 - b.w / 2); add(b); sel = null; paint(); } else { here().push(b); type(b, true); } return; }
+    else {
+      const b = fresh = { type: mode, ...pen[mode], x: x0, y: y0, w: 0, h: 0 }, raw = [[x0, y0]]; if (mode === 'mosaic') b.seed = secret() * 4294967296 | 0; if (tool.id === 'crop') here().length = 0; if (LINES.includes(mode)) setEnds(b, [x0, y0, x0, y0]); if (mode === 'ink') b.pts = [[0, 0]]; here().push(b); sel = null;
+      move = (x, y, v) => {
+        if (mode === 'ink') { raw.push([x, y]); const m = b.line / vp.width, xs = raw.map(p => p[0]), ys = raw.map(p => p[1]); b.x = Math.min(...xs) - m; b.y = Math.min(...ys) - m; b.w = Math.max(...xs) - b.x + m; b.h = Math.max(...ys) - b.y + m; b.pts = raw.map(([p, q]) => [(p - b.x) / b.w, (q - b.y) / b.h]); return; }
+        const dx = Math.abs(x - x0) * vp.width, dy = Math.abs(y - y0) * vp.height;
+        if (LINES.includes(mode)) { if (v.shiftKey) dx > dy ? y = y0 : x = x0; setEnds(b, [x0, y0, x, y]); return; }
+        if (v.shiftKey && SHAPE.includes(mode)) { const m = Math.min(dx, dy); x = x0 + Math.sign(x - x0) * m / vp.width; y = y0 + Math.sign(y - y0) * m / vp.height; }
+        b.x = Math.min(x0, x); b.y = Math.min(y0, y); b.w = Math.abs(x - x0); b.h = Math.abs(y - y0);
+      };
+    }
+    sheet.setPointerCapture(e.pointerId);
+    sheet.onpointermove = v => { if (!moved && Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) < 3) return; moved = true; move(X(v.clientX), Y(v.clientY), v); paint(); };
+    sheet.onpointerup = sheet.onpointercancel = () => {
+      sheet.onpointermove = sheet.onpointerup = sheet.onpointercancel = null;
+      if (fresh) { const tiny = !moved || !fresh.ends && mode !== 'ink' && (fresh.w < .004 || fresh.h < .002); if (tiny) { here().splice(here().indexOf(fresh), 1); if (tool.id === 'crop') changed(); return paint(); } sel = mode === 'ink' ? null : fresh; }
+      if (moved) commit(); else paint();
+    };
+  };
+  box.onkeydown = e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const c = e.ctrlKey || e.metaKey;
+    if (c && e.code === 'KeyZ') { e.preventDefault(); return step(e.shiftKey ? 1 : -1); } if (c && e.code === 'KeyY') { e.preventDefault(); return step(1); }
+    if (c || e.altKey) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); return remove(); }
+    if (e.key === 'Enter' && sel?.type === 'text' && e.target.tagName !== 'BUTTON') { e.preventDefault(); return type(sel); }
+    if (e.key === 'Escape') { sel = null; if (many) mode = 'select'; return paint(); }
+    if (sel && /^Arrow/.test(e.key) && !e.target.closest('.rail')) { e.preventDefault(); const d = e.shiftKey ? 10 : 1, dx = { ArrowLeft: -d, ArrowRight: d }[e.key] / vp.width || 0, dy = { ArrowUp: -d, ArrowDown: d }[e.key] / vp.height || 0; sel.x += dx; sel.y += dy; if (sel.ends) sel.ends = sel.ends.map((q, i) => q + (i % 2 ? dy : dx)); return commit(); }
+    if (many) { const m = ['select', ...tool.marks].find(m => 'Key' + MARKS[m][1] === e.code); if (m) { e.preventDefault(); pick(m); } }
+  };
+  box.tabIndex = -1;
+  const fit = () => Math.max(.2, (desk.clientWidth - 28) / vp.width);
+  function zoom(v) { if (typing) typing(); const mx = (desk.scrollLeft + desk.clientWidth / 2) / desk.scrollWidth, my = (desk.scrollTop + desk.clientHeight / 2) / desk.scrollHeight; z = Math.max(.25, Math.min(5, v)); sheet.style.width = vp.width * z + 'px'; pct.textContent = Math.round(z * 75) + '%'; desk.scrollLeft = mx * desk.scrollWidth - desk.clientWidth / 2; desk.scrollTop = my * desk.scrollHeight - desk.clientHeight / 2; }
+  desk.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoom(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+  async function go(i) {
+    pageNo.value = n + 1; if (i < 0 || i >= it.pages) return; if (typing) typing(); const me = ++run, v = await viewOf(it, i), s = await flatPage(it, i, 2400); if (me !== run) return; const start = !base;
+    n = i; sel = null; vp = v; base = s.c; pageNo.value = n + 1; sheet.style.aspectRatio = `${vp.width} / ${vp.height}`; sheet.replaceChildren(base); $('pv').disabled = !n; $('nx').disabled = n === it.pages - 1; if (start) { zoom(vp.width > vp.height ? fit() : Math.min(fit(), 1.4)); } else zoom(z); desk.scrollTop = 0; shown = ''; paint();
+    if (start && tool.id === 'edit') { frame.scrollIntoView({ block: 'start' }); box.focus({ preventScroll: true }); }
+  }
+  const frame = el('div', { className: 'ed' + (many ? '' : ' one') }, el('div', { className: 'etop' }, props, acts), el('div', { className: 'ebar' }, hint, views), rail, desk);
+  box.append(panel, frame, tag); go(0); return () => { if (typing) typing(); return objs; };
+}
+
 /* ---------- 工具清單：要改名稱、說明或分類，改這裡就好 ---------- */
 const CATS = [['org', '整理 PDF'], ['opt', '最佳化 PDF'], ['to', '轉換成 PDF'], ['from', 'PDF 轉成其他格式'], ['edit', '編輯 PDF'], ['safe', 'PDF 安全性']];
 const LIMIT = [['0', '不限制，保留原始畫質'], ['1', '1 MB 以下'], ['5', '5 MB 以下'], ['x', '自訂']];
@@ -538,7 +742,7 @@ const TOOLS = [
   { id: 'pdf2excel', cat: 'from', name: 'PDF 轉 Excel', desc: '把 PDF 裡的表格放進試算表', take: 'pdf', multi: 1, go: '轉成 Excel', tip: '欄位是依文字位置推測的，合併儲存格可能會跑位，請對照原檔檢查。', run: each(toExcel) },
   { id: 'pdf2md', cat: 'from', name: 'PDF 轉 Markdown', desc: '取出文字和標題，方便做筆記', take: 'pdf', multi: 1, go: '轉成 Markdown', run: each(toMarkdown) },
 
-  { id: 'edit', cat: 'edit', name: '編輯 PDF', desc: '加上文字、圖片、方框、螢光筆和手寫', take: 'pdf', ui: 'stage', marks: ['text', 'image', 'rect', 'mark', 'ink'], go: '儲存編輯結果', tip: '可以在頁面上加東西，不能修改 PDF 原本的文字。', run: burn('編輯') },
+  { id: 'edit', cat: 'edit', name: '編輯 PDF', desc: '加上文字、圖形、螢光筆、簽名和馬賽克', take: 'pdf', ui: 'stage', marks: ['text', 'mark', 'ink', 'rect', 'oval', 'line', 'arrow', 'check', 'image', 'sign', 'mosaic', 'black'], go: '儲存編輯結果', tip: '可以在頁面上加東西，不能修改 PDF 原本的文字。', run: editRun('編輯', '頁面上還沒有加任何東西。') },
   { id: 'rotate', cat: 'edit', name: '旋轉 PDF', desc: '把整份 PDF 轉正，可一次處理多個', take: 'pdf', multi: 1, opts: [{ k: 'deg', label: '旋轉角度', opts: [['90', '順時針 90 度'], ['270', '逆時針 90 度'], ['180', '180 度']] }, { k: 'rs', label: '只轉這些頁（空白代表全部）', t: 'text', v: '' }], go: '旋轉', run: each(async (it, o) => { const doc = await whole(it), ps = doc.getPages(); for (const n of new Set(picked({ ...it, range: o.rs }))) ps[n].setRotation(degrees((ps[n].getRotation().angle + +o.deg) % 360)); return { bytes: await finish(doc) }; }, '旋轉') },
   { id: 'number', cat: 'edit', name: '加入頁碼', desc: '在每一頁加上頁碼', take: 'pdf', multi: 1, opts: [{ k: 'fmt', label: '格式', opts: [['n', '1'], ['n / t', '1 / 10'], ['- n -', '- 1 -'], ['第 n 頁', '第 1 頁'], ['第 n 頁，共 t 頁', '第 1 頁，共 10 頁']] }, { k: 'pos', label: '位置', opts: [['b1', '下方置中'], ['b2', '右下'], ['b0', '左下'], ['t1', '上方置中'], ['t2', '右上'], ['t0', '左上']] }, { k: 'from', label: '從第幾頁開始加', t: 'number', v: 1, min: 1 }, { k: 'first', label: '起始號碼', t: 'number', v: 1, min: 0 }, SIZE(11), COLOR('#333333')], go: '加入頁碼', run: each(async (it, o) => {
       const doc = await whole(it), a = Math.max(1, +o.from) - 1, total = it.pages - a + +o.first - 1;
@@ -564,12 +768,8 @@ const TOOLS = [
   { id: 'crop', cat: 'edit', name: '裁剪 PDF', desc: '框出要保留的範圍，裁掉白邊', take: 'pdf', ui: 'stage', marks: ['crop'], opts: [{ k: 'all', label: '套用到每一頁', t: 'check', v: true }, { k: 'gone', label: '徹底刪除裁掉的內容（頁面會轉成圖片）', t: 'check', v: false }], go: '裁剪', run: cropRun },
   { id: 'form', cat: 'edit', name: '填寫 PDF 表單', desc: '填寫 PDF 裡原有的欄位', take: 'pdf', ui: 'form', go: '儲存填好的表單', tip: '適用本來就有欄位的 PDF。沒有欄位時，請用「編輯 PDF」直接加上文字。', run: formRun },
 
-  { id: 'sign', cat: 'safe', name: '簽名', desc: '手寫、打字或用簽名圖片，放到頁面上', take: 'pdf', ui: 'stage', marks: ['sign'], go: '儲存簽名後的 PDF', tip: '這是把簽名圖案放上去，不是具憑證效力的電子簽章。', run: burn('簽名') },
-  { id: 'redact', cat: 'safe', name: '標記密文', desc: '塗黑身分證字號、姓名等敏感內容', take: 'pdf', ui: 'stage', marks: ['black'], go: '塗黑並存檔', tip: '在頁面上拖曳框出要塗黑的地方。存檔時整份會轉成圖片，塗黑的內容真的會被刪除，文字也不能再選取。', run: async ([it], o, objs) => {
-      if (!objs.some(a => a?.length)) throw new Oops('請先框出要塗黑的地方。');
-      const bytes = await flatPdf(it, 2600, .88, (g, w, h, n) => { g.fillStyle = '#000'; for (const r of objs[n] || []) g.fillRect(r.x * w, r.y * h, r.w * w, r.h * h); });
-      return { files: [[cleanName(it.name) + '_密文.pdf', bytes]], notes: ['請逐頁檢查，確認每一處敏感內容都有塗黑。檔名如果含有個資，也請一併修改。'] };
-    } },
+  { id: 'sign', cat: 'safe', name: '簽名', desc: '手寫、打字或用簽名圖片，放到頁面上', take: 'pdf', ui: 'stage', marks: ['sign'], go: '儲存簽名後的 PDF', tip: '這是把簽名圖案放上去，不是具憑證效力的電子簽章。', run: editRun('簽名', '頁面上還沒有加簽名。') },
+  { id: 'redact', cat: 'safe', name: '標記密文', desc: '用塗黑或馬賽克遮住身分證字號、姓名等內容', take: 'pdf', ui: 'stage', marks: ['black', 'mosaic'], go: '遮住並存檔', tip: '在頁面上拖曳框出要遮住的地方。存檔時整份會轉成圖片，遮住的內容真的會被刪除，文字也不能再選取。', run: editRun('密文', '請先框出要遮住的地方。') },
   { id: 'lock', cat: 'safe', name: 'PDF 加密', desc: '加上開啟密碼', take: 'pdf', multi: 1, opts: [{ k: 'pw', label: '開啟密碼', t: 'password', v: '' }, { k: 'pw2', label: '再輸入一次', t: 'password', v: '' }], go: '加上密碼', tip: '忘記密碼就無法開啟，這個工具也救不回來，請先記好。', run: each(async (it, o) => {
       if (!o.pw) throw new Oops('請輸入密碼。'); if (o.pw !== o.pw2) throw new Oops('兩次輸入的密碼不一樣。'); if (!/^[\x21-\x7e]+$/.test(o.pw)) throw new Oops('密碼請只用英文、數字和半形符號，其他軟體才打得開。');
       const doc = await whole(it); doc.encrypt({ userPassword: o.pw, ownerPassword: o.pw, permissions: { printing: 'highResolution', copying: true, modifying: true, annotating: true, fillingForms: true, contentAccessibility: true, documentAssembly: true } }); return { bytes: await finish(doc) };
@@ -603,14 +803,6 @@ async function organize([it], o, plan) {
   const src = await editable(it), out = await PDFDocument.create(), got = await out.copyPages(src, plan.map(p => p.n ?? 0));
   for (const [i, p] of plan.entries()) if (p.n == null) out.addPage([p.w, p.h]); else { if (p.turn) got[i].setRotation(degrees((got[i].getRotation().angle + p.turn) % 360)); out.addPage(got[i]); }
   return { files: [[cleanName(it.name) + '_整理.pdf', await finish(out)]] };
-}
-function burn(tag) {
-  return async ([it], o, objs) => {
-    if (!objs.some(a => a?.length)) throw new Oops('頁面上還沒有加任何東西。');
-    const doc = await whole(it);
-    for (const [n, list] of objs.entries()) for (const ob of list || []) { const vp = await viewOf(it, n); stamp(doc.getPages()[n], vp, await doc.embedPng(await png(paintMark(ob, vp.width, vp.height, 3))), ob); }
-    return { files: [[`${cleanName(it.name)}_${tag}.pdf`, await finish(doc)]] };
-  };
 }
 async function cropRun([it], o, objs) {
   const at = objs.findIndex(a => a?.length), r = objs[at]?.at(-1); if (!r) throw new Oops('請先在頁面上框出要保留的範圍。');
@@ -660,82 +852,6 @@ async function compare(list) {
   return { files: [], nodes: [el('div', { className: 'big', textContent: count || pages ? `文字有 ${count} 處不同，畫面有 ${pages} 頁不同` : '沒有找到差異' }), ...(cut ? [el('p', { textContent: '文件太長，只比較畫面。' })] : count ? [el('h3', { textContent: '文字差異（紅色是刪掉的，藍色是新增的）' }), view] : []), ...(pages ? [el('h3', { textContent: '畫面差異（粉紅色是不同的地方）' }), grid] : [])], notes: ['掃描檔要先做「文字辨識 OCR」才能比較文字。'] };
 }
 
-/* ---------- 頁面上的物件 ---------- */
-function paintMark(o, W, H, k) {
-  const w = Math.max(2, o.w * W * k), h = Math.max(2, o.h * H * k), c = el('canvas', { width: Math.ceil(w), height: Math.ceil(h) }), g = c.getContext('2d');
-  if (o.type === 'text') { const t = textCanvas(o.text, { ...o, k }); g.drawImage(t.c, 0, 0, w, h); }
-  else if (o.type === 'image') g.drawImage(o.pic, 0, 0, w, h);
-  else if (o.type === 'rect') { g.strokeStyle = o.color; g.lineWidth = o.line * k; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth); }
-  else if (o.type === 'mark') { g.globalAlpha = .38; g.fillStyle = o.color; g.fillRect(0, 0, w, h); }
-  else if (o.type === 'black') { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); }
-  else if (o.type === 'ink') { g.strokeStyle = o.color; g.lineWidth = o.line * k; g.lineCap = g.lineJoin = 'round'; g.beginPath(); o.pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * w, y * h)); g.stroke(); }
-  return c;
-}
-function stage(it, tool, box, changed) {
-  const objs = [], MARKS = { text: '加入文字', image: '加入圖片', rect: '方框', mark: '螢光筆', ink: '手寫', black: '塗黑', crop: '框選範圍', sign: '加入簽名' };
-  let n = 0, mode = tool.marks.length === 1 && tool.marks[0] !== 'sign' ? tool.marks[0] : null, sel = null, vp, run = 0;
-  const bar = el('div', { className: 'bar' }), panel = el('div', { className: 'panel', hidden: true }), sheet = el('div', { className: 'sheet' }), num = el('span'), here = () => objs[n] ||= [];
-  const nav = el('div', { className: 'bar' }, el('button', { textContent: '上一頁', id: 'pv', onclick: () => go(n - 1) }), num, el('button', { textContent: '下一頁', id: 'nx', onclick: () => go(n + 1) }));
-  const color = el('input', { type: 'color', value: '#c2185b', id: 'pen', ariaLabel: '顏色' }); color.oninput = () => { if (sel && 'color' in sel) { sel.color = color.value; paint(); } };
-  const add = o => { if (tool.id === 'crop') here().length = 0; here().push(o); sel = o; changed(); paint(); };
-  const drop = (c, w, extra) => { const W = Math.min(w, vp.width * .8), H = W * c.height / c.width; add({ type: 'image', pic: c, x: .5 - W / vp.width / 2, y: .5 - H / vp.height / 2, w: W / vp.width, h: H / vp.height, ...extra }); };
-  const fitText = o => { const t = textCanvas(o.text || ' ', o); o.w = t.w / vp.width; o.h = t.h / vp.height; };
-  function buttons() {
-    bar.replaceChildren(...tool.marks.map(m => {
-      const b = el('button', { textContent: MARKS[m], id: 'mk-' + m });
-      if (m === 'image') { b.onclick = () => { const f = el('input', { type: 'file', accept: 'image/*' }); f.onchange = async () => { if (!f.files[0]) return; try { drop(await createImageBitmap(f.files[0]), 200); } catch { say('無法讀取這張圖片。'); } }; f.click(); }; return b; }
-      if (m === 'text') { b.onclick = () => { const o = { type: 'text', text: '在這裡輸入文字', size: 16, color: '#222222', x: .3, y: .4 }; fitText(o); add(o); }; return b; }
-      if (m === 'sign') { b.onclick = signPad; return b; }
-      b.setAttribute('aria-pressed', mode === m); b.onclick = () => { mode = mode === m && tool.marks.length > 1 ? null : m; sel = null; buttons(); paint(); }; return b;
-    }), ...(tool.marks.some(m => ['rect', 'mark', 'ink'].includes(m)) ? [el('label', { className: 'pen' }, '顏色', color)] : []), el('button', { textContent: '刪除選取', id: 'del', disabled: !sel, onclick: remove }));
-  }
-  const remove = () => { if (!sel) return; here().splice(here().indexOf(sel), 1); sel = null; changed(); paint(); };
-  function signPad() {
-    const pad = el('canvas', { width: 900, height: 300, className: 'pad' }), g = pad.getContext('2d'), name = el('input', { type: 'text', placeholder: '或在這裡打上姓名', ariaLabel: '用打字的簽名', id: 'sgname' }), pic = el('input', { type: 'file', accept: 'image/*', ariaLabel: '簽名圖片', id: 'sgpic' }); let on = false, used = false;
-    g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#1a2a6c'; const at = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 900 / r.width, (e.clientY - r.top) * 300 / r.height]; };
-    pad.onpointerdown = e => { on = used = true; pad.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...at(e)); }; pad.onpointermove = e => { if (on) { g.lineTo(...at(e)); g.stroke(); } }; pad.onpointerup = () => on = false;
-    const use = async () => {
-      let c = pad;
-      if (pic.files[0]) { try { const b = await createImageBitmap(pic.files[0]), k = Math.min(1, 1200 / b.width); c = el('canvas', { width: b.width * k, height: b.height * k }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), a = im.data; for (let i = 0; i < a.length; i += 4) { const y = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i + 3] = Math.min(a[i + 3], Math.max(0, Math.min(255, (215 - y) * 4))); } x.putImageData(im, 0, 0); } catch { return say('無法讀取這張圖片。'); } }
-      else if (name.value.trim()) c = textCanvas(name.value.trim(), { size: 40, color: '#1a2a6c' }).c; else if (!used) return say('請先手寫、打字或選一張簽名圖片。');
-      const t = trim(c); if (!t) return say('沒有讀到簽名，請再試一次。'); panel.hidden = true; say(''); drop(t, 150);
-    };
-    panel.replaceChildren(el('p', { textContent: '用滑鼠或手指在框裡簽名' }), pad, el('div', { className: 'set' }, name, el('label', {}, '或選擇簽名圖片（白底會自動去除）', pic)), el('div', { className: 'bar' }, el('button', { className: 'go', textContent: '放到頁面上', id: 'sguse', onclick: use }), el('button', { textContent: '重寫', onclick: () => { g.clearRect(0, 0, 900, 300); used = false; } }), el('button', { textContent: '取消', onclick: () => panel.hidden = true }))); panel.hidden = false;
-  }
-  function inspect() {
-    if (sel?.type !== 'text') { if (panel.dataset.k === 'text') { panel.hidden = true; panel.dataset.k = ''; } return; }
-    if (panel.for === sel && !panel.hidden) return;
-    const o = sel, t = el('textarea', { value: o.text, rows: 3, ariaLabel: '文字內容', id: 'txt' }), s = el('input', { type: 'number', value: o.size, min: 6, max: 200, id: 'txts' }), c = el('input', { type: 'color', value: o.color, id: 'txtc' });
-    const up = () => { o.text = t.value; o.size = Math.max(6, +s.value || 16); o.color = c.value; fitText(o); changed(); paint(); }; t.oninput = s.oninput = c.oninput = up;
-    panel.replaceChildren(t, el('div', { className: 'bar' }, el('label', { className: 'pen' }, '大小', s), el('label', { className: 'pen' }, '顏色', c))); panel.dataset.k = 'text'; panel.for = o; panel.hidden = false; t.select();
-  }
-  function paint() {
-    sheet.querySelectorAll('.ob').forEach(x => x.remove());
-    for (const o of here()) {
-      const d = el('div', { className: 'ob' + (o === sel ? ' on' : '') + (o.type === 'crop' ? ' crop' : '') }); d.style.cssText = `left:${o.x * 100}%;top:${o.y * 100}%;width:${o.w * 100}%;height:${o.h * 100}%`;
-      if (o.type !== 'crop') d.append(paintMark(o, vp.width, vp.height, 2)); if (o === sel) d.append(el('i')); d.ob = o; sheet.append(d);
-    }
-    sheet.classList.toggle('draw', !!mode); const x = $('del'); if (x) x.disabled = !sel; inspect();
-  }
-  sheet.onpointerdown = e => {
-    if (e.button) return; const r = sheet.getBoundingClientRect(), X = v => Math.max(0, Math.min(1, (v - r.left) / r.width)), Y = v => Math.max(0, Math.min(1, (v - r.top) / r.height)), x0 = X(e.clientX), y0 = Y(e.clientY), hit = e.target.closest('.ob')?.ob, grip = e.target.tagName === 'I';
-    e.preventDefault(); sheet.setPointerCapture(e.pointerId); let move, moved = false;
-    if (hit && (!mode || hit === sel)) { sel = hit; const s = { ...hit }; paint(); move = (x, y) => { if (grip) { if (['text', 'image'].includes(hit.type)) { const k = Math.max(.1, (x - s.x) / s.w); if (hit.type === 'text') { hit.size = Math.max(6, Math.round(s.size * k)); fitText(hit); if ($('txts')) $('txts').value = hit.size; } else { hit.w = s.w * k; hit.h = s.h * k; } } else { hit.w = Math.max(.01, x - s.x); hit.h = Math.max(.005, y - s.y); } } else { hit.x = s.x + x - x0; hit.y = s.y + y - y0; } }; }
-    else if (mode) {
-      const o = { type: mode, color: mode === 'mark' && color.value === '#c2185b' ? '#ffd400' : color.value, line: 2.5, x: x0, y: y0, w: 0, h: 0 }, raw = [[x0, y0]]; if (tool.id === 'crop') here().length = 0; here().push(o); sel = null;
-      move = (x, y) => { if (mode === 'ink') { raw.push([x, y]); const m = o.line / vp.width, xs = raw.map(p => p[0]), ys = raw.map(p => p[1]); o.x = Math.min(...xs) - m; o.y = Math.min(...ys) - m; o.w = Math.max(...xs) - o.x + m; o.h = Math.max(...ys) - o.y + m; o.pts = raw.map(([a, b]) => [(a - o.x) / o.w, (b - o.y) / o.h]); } else { o.x = Math.min(x0, x); o.y = Math.min(y0, y); o.w = Math.abs(x - x0); o.h = Math.abs(y - y0); } };
-      o.fresh = true;
-    } else { sel = null; paint(); return; }
-    sheet.onpointermove = v => { moved = true; move(X(v.clientX), Y(v.clientY)); paint(); };
-    sheet.onpointerup = sheet.onpointercancel = () => { sheet.onpointermove = sheet.onpointerup = sheet.onpointercancel = null; const o = here().at(-1); if (o?.fresh) { delete o.fresh; if (!moved || o.w < .004 || o.h < .002) here().pop(); else sel = mode === 'ink' ? null : o; } if (moved) changed(); paint(); };
-  };
-  box.onkeydown = e => { if ((e.key === 'Delete' || e.key === 'Backspace') && !/INPUT|TEXTAREA/.test(e.target.tagName) && sel) { e.preventDefault(); remove(); } }; box.tabIndex = -1;
-  async function go(i) {
-    if (i < 0 || i >= it.pages) return; n = i; sel = null; const me = ++run; num.textContent = `第 ${n + 1} / ${it.pages} 頁`; vp = await viewOf(it, n); const s = await flatPage(it, n, 1800); if (me !== run) return;
-    sheet.style.aspectRatio = `${vp.width} / ${vp.height}`; sheet.style.maxWidth = vp.width > vp.height ? '100%' : '760px'; sheet.replaceChildren(s.c); $('pv').disabled = !n; $('nx').disabled = n === it.pages - 1; paint();
-  }
-  box.append(bar, panel, nav, sheet); buttons(); go(0); return () => objs;
-}
 function trim(c) {
   const g = c.getContext('2d'), { width: w, height: h } = c, a = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
