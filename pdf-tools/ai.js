@@ -622,7 +622,7 @@ async function take(f) {
 async function fill(it) {
   $('lock').hidden = true; if (it.state === 'locked') { const pw = el('input', { type: 'password', autocomplete: 'off', ariaLabel: '開啟密碼' }), b = el('button', { textContent: '解鎖', onclick: async () => { it.password = pw.value; await openPdf(it); fill(it); } }); $('lock').replaceChildren(el('div', { className: 'er', textContent: it.error }), el('div', { className: 'rg' }, pw, b)); $('lock').hidden = false; return say(''); }
   if (it.state !== 'ok') return say(it.error); doc = it; const t = await readAll(it); $('text').value = t.pages.map(p => paragraphs(p, t.body).map(x => x.text).join('\n')).join('\n\n').trim(); mask();
-  say(t.empty === it.pages ? '這個 PDF 是掃描檔，沒有文字。請先用 PDF 工具箱的「文字辨識 OCR」處理。' : t.empty ? `已取出文字，但有 ${t.empty} 頁是圖片，沒有讀到。` : '已取出文字，請檢查內容。', t.empty ? 0 : 5000);
+  say(t.empty === it.pages ? '這個 PDF 是掃描檔，沒有文字。請先用 PDF 工具書的「文字辨識 OCR」處理。' : t.empty ? `已取出文字，但有 ${t.empty} 頁是圖片，沒有讀到。` : '已取出文字，請檢查內容。', t.empty ? 0 : 5000);
 }
 $('fm').onchange = e => { take(e.target.files[0]).catch(() => say('無法讀取這個 PDF。')); e.target.value = ''; };
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }); addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); take(e.dataTransfer.files[0]).catch(() => say('無法讀取這個 PDF。')); } });

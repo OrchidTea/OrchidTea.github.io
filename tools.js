@@ -2,14 +2,14 @@
 const TOOLS = [
   {
     name: 'PDF 工具書',
-    image: 'assets/done.webp',
+    image: 'assets/logo.webp',
     text: '合併、拆分、壓縮、轉檔、編輯、簽名、加密和塗黑，共 26 種 PDF 工具。',
     note: '檔案不存在網路空間，只存在自己的電腦裡。身分證、成績單等含有個資的文件，建議下載單機版，拔掉網路線也能使用。AI 摘要和翻譯是分開的頁面，需要自己的 API 金鑰。',
     links: [
       { text: '開啟工具', href: 'pdf-tools/' },
-      { text: '下載單機版（約 17 MB）', href: 'pdf-tools/pdf-toolbox-offline.html', download: '本機PDF工具箱_單機版.html' },
+      { text: '下載單機版（約 17 MB）', href: 'pdf-tools/pdf-toolbox-offline.html', download: 'PDF工具書_單機版.html' },
       { text: '開啟 AI 助手', href: 'pdf-tools/ai.html' },
-      { text: '下載 AI 助手', href: 'pdf-tools/pdf-ai-offline.html', download: 'PDF_AI助手_需要網路.html' }
+      { text: '下載 AI 助手', href: 'pdf-tools/pdf-ai-offline.html', download: 'PDF工具書_AI助手_需要網路.html' }
     ]
   },
   {
