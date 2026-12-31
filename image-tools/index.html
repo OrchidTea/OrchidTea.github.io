@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><link rel="icon" href="avatar.webp">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
 <title>圖片工具書</title><meta name="description" content="壓縮和編輯圖片，檔案只留在自己的電腦。"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <style>@font-face {
   font-family: Kai;
@@ -1110,6 +1110,15 @@ header .bn {
   width: auto;
   max-width: none;
 }
+.hero h1 .lg {
+  width: 1.25em;
+  height: 1.25em;
+  max-width: none;
+  margin: 0 .35em 0 0;
+  display: inline-block;
+  vertical-align: -.28em;
+  filter: none;
+}
 .tabs {
   display: flex;
   gap: 10px;
@@ -1228,7 +1237,7 @@ main .ed.img .rail .gap {
 }
 </style></head><body class="work">
 <header><img class="bn" src="banner2.webp" alt=""><canvas id="petals" aria-hidden="true"></canvas>
-<div class="hero"><div><h1>圖片工具書</h1><div class="local">檔案不存在網路空間，只存在這台電腦裡</div></div><img src="girl.webp" alt="銀色長髮、紅色眼睛的角色伸手介紹工具"></div></header>
+<div class="hero"><div><h1><img class="lg" src="icon.svg" alt="">圖片工具書</h1><div class="local">檔案不存在網路空間，只存在這台電腦裡</div></div><img src="girl.webp" alt="銀色長髮、紅色眼睛的角色伸手介紹工具"></div></header>
 <main>
 <nav class="tabs"><a href="#compress"><b>壓縮圖片</b><span>縮小檔案，可一次多張</span></a><a href="#edit"><b>編輯圖片</b><span>裁切、文字、馬賽克</span></a></nav>
 <div class="box"><label class="drop"><b id="dl"></b><span>支援 JPG、PNG、WebP、BMP、GIF，也可以按 Ctrl+V 貼上截圖</span><input type="file" id="fm" accept="image/*"></label>

@@ -30,7 +30,7 @@ const GROUPS = [
     tools: [
       {
         name: '圖片工具書',
-        image: 'assets/girl.webp',
+        image: 'assets/image-tools.svg',
         text: '壓縮圖片可以一次多張，也能指定檔案大小。編輯器有裁切、旋轉、調整尺寸、文字、箭頭、馬賽克和塗黑。',
         note: '檔案不存在網路空間，只存在自己的電腦裡。不用安裝，較舊的 Chrome 和 Edge 也能使用。',
         links: [
