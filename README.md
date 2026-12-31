@@ -5,7 +5,10 @@
 - `tools.js`：工具清單，要新增工具就改這個檔案。
 - `pdf-tools/`：PDF 工具書。檔案只在使用者自己的瀏覽器裡處理，不會上傳。
 - `pdf-tools/pdf-toolbox-offline.html`：單機版，下載後用 Edge 或 Chrome 開啟，不需要網路。
+- `slide-tools/`：簡報轉可編輯，把 NotebookLM 匯出的圖片簡報變成可以編輯的 PowerPoint。檔案不會上傳。
 - `deid-tools/`：去個資工具書，把檔案裡的個資換成代號或假資料，之後可以還原。檔案不會上傳。
 - `qr-tools/`：QR code 產生器，可以加 logo、選大小和格式。內容不會上傳。
 
-使用的開放原始碼元件列在各工具資料夾的 `LICENSES.txt`。這個儲存庫只放工具，請不要放入任何個人文件。
+使用的開放原始碼元件列在各工具資料夾的 `LICENSES.txt`。網頁都有 `noindex` 標記，不讓搜尋引擎收錄；新增網頁時也要加。
+
+這個儲存庫只放工具，請不要放入任何個人文件。

@@ -34,6 +34,15 @@ const GROUPS = [
         ]
       },
       {
+        name: '簡報轉可編輯',
+        image: 'slide-tools/icon.svg',
+        text: '把 NotebookLM 匯出的圖片簡報變成可以改字的 PowerPoint，並去掉右下角看得見的標記。',
+        note: '檔案不會上傳。第一次使用要下載約 46 MB。數字、劑量和標點請核對過再用。',
+        links: [
+          { text: '開啟工具', href: 'slide-tools/' }
+        ]
+      },
+      {
         name: '去個資工具書',
         image: 'assets/deid.svg',
         text: '把 Excel、csv、txt、Word 裡的姓名、身分證、病歷號等個資換成代號或假資料，之後可以還原。',
