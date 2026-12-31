@@ -26,6 +26,21 @@ const GROUPS = [
     ]
   },
   {
+    title: '圖片處理',
+    tools: [
+      {
+        name: '圖片工具書',
+        image: 'assets/girl.webp',
+        text: '壓縮圖片可以一次多張，也能指定檔案大小。編輯器有裁切、旋轉、調整尺寸、文字、箭頭、馬賽克和塗黑。',
+        note: '檔案不存在網路空間，只存在自己的電腦裡。不用安裝，較舊的 Chrome 和 Edge 也能使用。',
+        links: [
+          { text: '開啟工具', href: 'image-tools/' },
+          { text: '下載單機版（約 0.5 MB）', href: 'image-tools/image-toolbox-offline.html', download: '圖片工具書_單機版.html' }
+        ]
+      }
+    ]
+  },
+  {
     title: '酒館角色卡',
     tools: [
       {

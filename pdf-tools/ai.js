@@ -20,6 +20,10 @@ if (!still) {
   requestAnimationFrame(step);
 }
 
+if (!globalThis.PDFLib) {   /* 舊瀏覽器讀不懂 PDF 函式庫 */
+  const p = document.createElement('p'); p.className = 'old'; p.textContent = '這個瀏覽器版本太舊，PDF 工具無法使用。請更新 Chrome 或 Edge，或換一台電腦。'; p.style.cssText = 'margin:0 0 20px;padding:18px 20px;border:2px solid #b3234f;border-radius:14px;background:#fff;color:#4a0f26;font-weight:700';
+  document.querySelector('main').prepend(p);
+}
 const MODE = 'web';   // offline：單一檔案；artifact：claude.ai 試用；web：自己的網站
 const ONLINE = MODE === 'artifact';
 const $ = id => document.getElementById(id);
