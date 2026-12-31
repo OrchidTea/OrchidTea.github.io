@@ -468,8 +468,10 @@
       else if (score(isName) >= 0.6) { put(p, e, "name", vals.length > 2); p = e - 1; }
     }
     // 電話
+    const day7 = (v) => /^\d{7}$/.test(v) && !!dateOf(v);
     for (let p = 0; p + 9 <= W; p++) {
       if (taken[p]) continue;
+      if (n >= 3 && [5, 6, 7, 8, 9].some((k) => p + k + 7 <= W && !taken[p + k] && rate(p + k, 7, day7, 0.8) === 1)) continue; // 09 開頭的病歷號黏著生日，看起來也像手機號碼
       if (rate(p, 10, (v) => /^09\d{8}$/.test(v)) >= 0.6 || (rate(p, 10, (v) => isPhone(v) && /^0/.test(v)) >= 0.8 && rate(p, 10, (v) => /^09\d{8}$/.test(v)) >= 0.3)) {
         const e = until(p, (q) => q - p >= 10 && rows.filter((r) => !blank(r, q)).length > n * 0.5);
         put(p, e, "phone", true);
