@@ -22,7 +22,7 @@
       if (ms) quiet = setTimeout(say, ms);
     };
     const tick = () => new Promise((r) => setTimeout(r, 20));
-    const cleanName = (s) => s.replace(/\.(jpe?g|png|webp|bmp|gif)$/i, "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || "圖片";
+    const cleanName = (s) => s.replace(/\.(jpe?g?|jfif?|jif|png|webp|bmp|gif|hei[cf]|avif)$/i, "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || "圖片";
     class Oops extends Error {
     }
     const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","WenQuanYi Zen Hei",sans-serif';
@@ -799,21 +799,44 @@
     }
     const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }, MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
     const MAX = 4e7;
+    let heif = null;
+    const heifWorker = () => {
+      const inline = $("heif");
+      return new Worker(inline ? URL.createObjectURL(new Blob([inline.textContent], { type: "text/javascript" })) : "heif.js?v=03e1f7cb");
+    };
+    async function readHeic(f) {
+      const buf = await f.arrayBuffer(), head = new TextDecoder("latin1").decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 1e5)));
+      if (!/^[^]{4}ftyp(he[iv][cmsx]|mif1|msf1)/.test(head)) return null;
+      const r = await new Promise((ok, no) => {
+        heif = heif || heifWorker();
+        heif.onmessage = (e) => ok(e.data);
+        heif.onerror = no;
+        heif.postMessage(buf, [buf]);
+      }).catch(() => {
+        throw new Oops("HEIC 解碼程式沒有載入。請確認網路正常，或改用較新的 Chrome、Edge 再試。");
+      });
+      if (r.error) throw new Oops(`無法讀取「${f.name}」，HEIC 檔案可能已損壞，或瀏覽器版本太舊。`);
+      const p3 = /D\0i\0s\0p\0l\0a\0y\0 \0P\0?3|colrnclx\0\x0c/.test(head), c = canvasOf(r.w, r.h);
+      c.getContext("2d").putImageData(new ImageData(r.data, r.w, r.h, p3 ? { colorSpace: "display-p3" } : void 0), 0, 0);
+      return c;
+    }
     async function read(f) {
-      if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/.test(f.type)) throw new Oops(`「${f.name}」是 iPhone 的 HEIC 格式，瀏覽器打不開。請在 iPhone「設定、相機、格式」選「最相容」後重拍，或先轉成 JPG。`);
-      const url = URL.createObjectURL(f), im = new Image();
+      const url = URL.createObjectURL(f);
+      let im = new Image();
       im.src = url;
       try {
         await im.decode();
       } catch {
         URL.revokeObjectURL(url);
-        throw new Oops(`無法讀取「${f.name}」，可能不是圖片或檔案已損壞。`);
+        im = await readHeic(f);
+        if (!im) throw new Oops(`無法讀取「${f.name}」，可能不是圖片或檔案已損壞。`);
       }
-      const k = Math.min(1, Math.sqrt(MAX / (im.naturalWidth * im.naturalHeight))), c = canvasOf(Math.max(1, im.naturalWidth * k), Math.max(1, im.naturalHeight * k));
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, Math.sqrt(MAX / (w * h)));
+      const c = im.getContext && k === 1 ? im : canvasOf(Math.max(1, w * k), Math.max(1, h * k));
+      if (c !== im) c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       const ext = EXT[f.type] || (f.type === "image/gif" ? "png" : "jpg");
-      return { id: ++uid, name: f.name || "貼上的圖片.png", bytes: f.size, ext, src: c, pages: 1, gif: f.type === "image/gif", shrunk: k < 1 };
+      return { id: ++uid, name: f.name || "貼上的圖片.png", bytes: f.size, ext, src: c, w: c.width, h: c.height, pages: 1, gif: f.type === "image/gif", shrunk: k < 1 };
     }
     function scaled(c, max) {
       const k = max ? Math.min(1, max / Math.max(c.width, c.height)) : 1;
@@ -897,7 +920,8 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
       say(`已送到瀏覽器的下載項目：${name}`, 6e3);
     }
-    let uid = 0, tab = "", items = [], pic = null, ed = null, busy = false;
+    const lists = { compress: [], convert: [] };
+    let uid = 0, tab = "", items = lists.compress, pic = null, ed = null, busy = false;
     const settings = () => {
       const t = $("q").value === "t", n = +$("target").value;
       if (t && !(n >= 10)) throw new Oops("檔案大小請填 10 KB 以上。");
@@ -917,19 +941,24 @@
         console.error(e);
         say(e instanceof Oops ? e.message : "處理失敗。圖片可能太大，請先縮小尺寸再試一次。");
       }
+      if (heif) heif.terminate();
+      heif = null;
       busy = false;
       document.body.classList.remove("busy");
       $("run").disabled = $("copy").disabled = false;
     };
     function route() {
-      const t = location.hash === "#edit" ? "edit" : "compress";
+      const t = location.hash === "#edit" ? "edit" : location.hash === "#convert" ? "convert" : "compress", many = t !== "edit", conv = t === "convert";
       if (t === tab) return;
       tab = t;
+      items = lists[t] || items;
       say("");
       document.querySelectorAll(".tabs a").forEach((a) => a.hash === "#" + t ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-      $("fm").multiple = t === "compress";
-      $("dl").textContent = t === "compress" ? "選擇圖片，或拖到這裡" : "選擇一張圖片，或拖到這裡";
-      $("run").textContent = t === "compress" ? "開始壓縮" : "存檔";
+      $("fm").multiple = many;
+      $("dl").textContent = many ? "選擇圖片，或拖到這裡" : "選擇一張圖片，或拖到這裡";
+      $("run").textContent = conv ? "開始轉檔" : many ? "開始壓縮" : "存檔";
+      for (const id of ["q", "dim", "fmt"]) $(id).parentNode.hidden = conv;
+      $("to").parentNode.hidden = !conv;
       $("q").value = t === "compress" ? "0.76" : "0.88";
       $("tbox").hidden = true;
       draw();
@@ -940,7 +969,7 @@
       }
     }
     function draw() {
-      const c = tab === "compress", any = c ? items.length > 0 : !!pic;
+      const c = tab !== "edit", conv = tab === "convert", any = c ? items.length > 0 : !!pic;
       $("list").hidden = !c;
       $("opts").hidden = $("acts").hidden = !any;
       $("copy").hidden = c;
@@ -951,27 +980,27 @@
       const done = items.filter((i) => i.out);
       if (done.length) {
         const a = done.reduce((s, i) => s + i.bytes, 0), b = done.reduce((s, i) => s + i.out.b.size, 0);
-        $("sum").textContent = `${done.length} 張完成，總共 ${size(a)} 變成 ${size(b)}${b < a ? `，少了 ${Math.round((1 - b / a) * 100)}%` : ""}`;
+        $("sum").textContent = conv ? `${done.length} 張轉好了，按「存檔」存到電腦` : `${done.length} 張完成，總共 ${size(a)} 變成 ${size(b)}${b < a ? `，少了 ${Math.round((1 - b / a) * 100)}%` : ""}`;
         $("sum").hidden = false;
       }
       $("list").replaceChildren(...items.map((it) => {
-        const o = it.out, info = el("div", {}, el("div", { className: "nm", textContent: it.name }), el("div", { className: "sm", textContent: `${it.src.width}×${it.src.height}，${size(it.bytes)}` }));
+        const o = it.out, info = el("div", {}, el("div", { className: "nm", textContent: it.name }), el("div", { className: "sm", textContent: `${it.w}×${it.h}，${size(it.bytes)}` }));
         if (it.gif) info.append(el("div", { className: "sm", textContent: "動畫 GIF 只會保留第一格" }));
         if (it.shrunk) info.append(el("div", { className: "sm", textContent: "圖片太大，已先縮小到 4 千萬像素" }));
-        if (o) info.append(el("div", { className: "ok", textContent: `壓縮後 ${size(o.b.size)}，${o.w}×${o.h}` }));
+        if (o) info.append(el("div", { className: "ok", textContent: conv ? `已轉成 ${{ jpg: "JPG", png: "PNG", webp: "WebP" }[o.name.split(".").pop()]}，${size(o.b.size)}` : `壓縮後 ${size(o.b.size)}，${o.w}×${o.h}` }));
         if (o == null ? void 0 : o.over) info.append(el("div", { className: "er", textContent: "已縮到最小，仍超過指定大小" }));
-        else if (o && o.b.size >= it.bytes) info.append(el("div", { className: "sm", textContent: "原檔已經很小，建議直接用原檔" }));
+        else if (o && !conv && o.b.size >= it.bytes) info.append(el("div", { className: "sm", textContent: "原檔已經很小，建議直接用原檔" }));
         const li = el("div", { className: "im" }, el("img", { src: it.small, alt: "" }), info, el("div", { className: "bar" }, ...o ? [el("button", { textContent: "存檔", className: "sv", onclick: () => save(o.name, o.b) }), el("button", { textContent: it.open ? "收起" : "檢視", onclick: () => {
           it.open = !it.open;
           draw();
-        } })] : [], el("button", { textContent: "編輯", onclick: () => {
+        } })] : [], ...conv ? [] : [el("button", { textContent: "編輯", onclick: () => {
           pic = it;
           location.hash = "#edit";
-        } }), el("button", { textContent: "移除", onclick: () => {
+        } })], el("button", { textContent: "移除", onclick: () => {
           drop(it);
           draw();
         } })));
-        if (o && it.open) li.append(el("img", { className: "big1", src: o.url, alt: `${it.name} 壓縮後的畫面` }));
+        if (o && it.open) li.append(el("img", { className: "big1", src: o.url, alt: `${it.name} ${conv ? "轉檔" : "壓縮"}後的畫面` }));
         return li;
       }));
     }
@@ -982,7 +1011,7 @@
     };
     const drop = (it) => {
       forget(it);
-      items = items.filter((x) => x !== it);
+      items.splice(items.indexOf(it), 1);
     };
     function openEditor() {
       const b = $("body");
@@ -998,7 +1027,7 @@
     async function add(files) {
       files = [...files];
       if (!files.length) return;
-      const bad = [];
+      const bad = [], list = items, conv = tab === "convert";
       await working("讀取中…", async () => {
         if (tab === "edit") {
           pic = await read(files[0]);
@@ -1008,7 +1037,8 @@
           try {
             const it = await read(f), t = scaled(it.src, 220);
             it.small = t.toDataURL("image/png");
-            items.push(it);
+            if (conv) Object.assign(it, { file: f, src: null });
+            list.push(it);
           } catch (e) {
             bad.push(e instanceof Oops ? e.message : `無法讀取「${f.name}」。`);
           }
@@ -1024,19 +1054,20 @@
       return c;
     }
     $("run").onclick = () => working("處理中…", async () => {
-      const o = settings(), used = {};
+      const conv = tab === "convert", o = conv ? { q: 0.92, target: 0, dim: 0 } : settings(), used = {};
       if (tab === "edit") {
         const c = finished(), ext = extFor(pic), r = await squeeze(c, ext, ext === "png" && !o.target && o.q > 0.8 ? { ...o, q: 1 } : o);
         $("sum").textContent = `${r.w}×${r.h}，${size(r.b.size)}${r.over ? "。已縮到最小，仍超過指定大小" : ""}`;
         $("sum").hidden = false;
         return save(`${cleanName(pic.name)}_編輯.${ext}`, r.b);
       }
+      const to = $("to").value;
       for (const [i, it] of items.entries()) {
-        say(`壓縮中：${i + 1} / ${items.length}`);
+        say(`${conv ? "轉檔" : "壓縮"}中：${i + 1} / ${items.length}`);
         await tick();
         forget(it);
-        const ext = extFor(it), r = await squeeze(it.src, ext, o, it.bytes);
-        let n = `${cleanName(it.name)}_壓縮`, m = n;
+        const ext = conv ? to : extFor(it), r = conv ? await squeeze((await read(it.file)).src, ext, ext === "png" ? { ...o, q: 1 } : o) : await squeeze(it.src, ext, o, it.bytes);
+        let n = cleanName(it.name) + (conv ? "" : "_壓縮"), m = n;
         for (let k = 2; used[m + ext]; k++) m = `${n}_${k}`;
         used[m + ext] = 1;
         it.out = { ...r, name: `${m}.${ext}`, url: URL.createObjectURL(r.b) };
@@ -1047,7 +1078,7 @@
     $("zip").onclick = () => working("打包中…", async () => {
       const z = {};
       for (const i of items) if (i.out) z[i.out.name] = [new Uint8Array(await i.out.b.arrayBuffer()), { level: 0 }];
-      save("圖片_壓縮.zip", new Blob([zipSync(z)], { type: "application/zip" }));
+      save(tab === "convert" ? "圖片_轉檔.zip" : "圖片_壓縮.zip", new Blob([zipSync(z)], { type: "application/zip" }));
     });
     $("copy").onclick = () => working("複製中…", async () => {
       try {
@@ -1061,7 +1092,7 @@
     });
     $("clear").onclick = () => {
       items.forEach(forget);
-      items = [];
+      items.length = 0;
       draw();
       say("");
     };
@@ -1073,7 +1104,7 @@
     };
     addEventListener("paste", (e) => {
       if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
-      const f = [...e.clipboardData.files].filter((f2) => f2.type.startsWith("image/"));
+      const f = [...e.clipboardData.files].filter((f2) => f2.type.startsWith("image/") || /\.hei[cf]$/i.test(f2.name));
       if (f.length) {
         e.preventDefault();
         add(f.map((x, i) => new File([x], `截圖_${uid + i + 1}.${EXT[x.type] || "png"}`, { type: x.type })));
