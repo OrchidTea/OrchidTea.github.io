@@ -1,7 +1,8 @@
-/* 要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。links 的第一個連結是主要按鈕，download 是下載後的檔名，copy 是按下去會複製的文字。 */
+/* 畫面在 switcher.js。要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。links 的第一個連結是主要按鈕，download 是下載後的檔名，copy 是按下去會複製的文字。 */
 const GROUPS = [
   {
     title: '辦公室工具區',
+    art: 'assets/done.webp',
     tools: [
       {
         name: 'PDF 工具書',
@@ -66,6 +67,7 @@ const GROUPS = [
   },
   {
     title: 'ST工具區',
+    art: 'assets/working.webp',
     lead: '酒館帳本和自訂模型管理要裝進 SillyTavern 才能用。在酒館的「擴充」面板按 Install Extension，貼上安裝網址，再重新整理頁面。',
     tools: [
       {
@@ -101,16 +103,3 @@ const GROUPS = [
     ]
   }
 ];
-const make = (tag, props, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
-const link = l => {
-  if (!l.copy) return make('a', { textContent: l.text, href: l.href, ...(l.download ? { download: l.download } : {}) });
-  const b = make('button', { type: 'button', textContent: l.text });
-  b.onclick = async () => { try { await navigator.clipboard.writeText(l.copy); b.textContent = '已複製'; setTimeout(() => b.textContent = l.text, 2000); } catch { prompt('請複製這個安裝網址', l.copy); } };
-  return b;
-};
-const picture = t => {
-  if (t.image) return make('img', { src: t.image, alt: '' });
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 40 40'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', t.icon); s.append(p); return s;
-};
-const card = t => make('article', {}, picture(t), make('div', {}, make('h3', { textContent: t.name }), make('p', { textContent: t.text }), make('p', { className: 'note', textContent: t.note }), make('div', { className: 'go' }, ...t.links.map(link))));
-document.getElementById('tools').append(...GROUPS.map(g => make('section', {}, make('h2', { textContent: g.title }), ...(g.lead ? [make('p', { className: 'lead', textContent: g.lead })] : []), make('div', { className: g.tools.length > 1 ? 'two' : 'solo' }, ...g.tools.map(card)))));

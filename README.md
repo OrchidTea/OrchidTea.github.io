@@ -3,6 +3,7 @@
 個人小工具的入口網頁：https://orchidtea.github.io/
 
 - `tools.js`：工具清單，要新增工具就改這個檔案。
+- `switcher.js`：首頁的兩個 banner、切換工具的浮動視窗，以及工具頁右下角的「切換工具」按鈕。改了它或 `tools.js`，每一頁載入處 `?v=` 後面的版本碼都要跟著換。單機版不載入。
 - `pdf-tools/`：PDF 工具書。檔案只在使用者自己的瀏覽器裡處理，不會上傳。
 - `pdf-tools/pdf-toolbox-offline.html`：單機版，下載後用 Edge 或 Chrome 開啟，不需要網路。
 - `slide-tools/`：簡報轉可編輯，把 NotebookLM 匯出的圖片簡報變成可以編輯的 PowerPoint。檔案不會上傳。
