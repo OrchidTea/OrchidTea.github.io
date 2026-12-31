@@ -26,11 +26,21 @@ const GROUPS = [
       {
         name: '圖片工具書',
         image: 'assets/image-tools.svg',
-        text: '壓縮圖片可以一次多張，也能指定檔案大小。編輯器有裁切、旋轉、調整尺寸、文字、箭頭、馬賽克和塗黑。',
+        text: 'HEIC、GIF 等圖片可以轉成 JPG。壓縮圖片可以一次多張，也能指定檔案大小。編輯器有裁切、旋轉、調整尺寸、文字、箭頭、馬賽克和塗黑。',
         note: '檔案不存在網路空間，只存在自己的電腦裡。不用安裝，較舊的 Chrome 和 Edge 也能使用。',
         links: [
           { text: '開啟工具', href: 'image-tools/' },
-          { text: '下載單機版（約 0.5 MB）', href: 'image-tools/image-toolbox-offline.html', download: '圖片工具書_單機版.html' }
+          { text: '下載單機版（約 2.5 MB）', href: 'image-tools/image-toolbox-offline.html', download: '圖片工具書_單機版.html' }
+        ]
+      },
+      {
+        name: '去個資工具書',
+        image: 'assets/deid.svg',
+        text: '把 Excel、csv、txt、Word 裡的姓名、身分證、病歷號等個資換成代號或假資料，之後可以還原。',
+        note: '檔案不會上傳。對照表不可外傳；姓名可能漏抓，存檔後請自己看過。',
+        links: [
+          { text: '開啟工具', href: 'deid-tools/' },
+          { text: '下載單機版（約 0.6 MB）', href: 'deid-tools/deid-toolbox-offline.html', download: '去個資工具書_單機版.html' }
         ]
       },
       {
