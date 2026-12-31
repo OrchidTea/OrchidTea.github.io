@@ -370,10 +370,11 @@
       }
       if (ok && a.size >= 3 && repeat >= 2 && n >= rows.length * 0.5 && !cols.some((q) => q.type === "chart")) { c.type = "chart"; c.sure = false; c.from = "每個人固定一個號碼"; }
     });
+    const people = by < 0 ? 0 : new Set(rows.map((r) => norm(r[by] || "")).filter(Boolean)).size;
     cols.forEach((c, i) => { // 猜不出是什麼、但每列都不同的號碼，提醒使用者看一下
       if (c.type || c.date || c.hint || MONEY.test(c.name || "")) return;
       const v = rows.map((r) => norm(r[i] || "")).filter(Boolean);
-      if (v.length >= 3 && v.filter((x) => /^[A-Z]{0,3}-?\d[\d ]{3,38}\d[A-Z]{0,2}$/.test(x)).length >= v.length * 0.9 && new Set(v).size >= v.length * 0.4) c.hint = "每列幾乎不同，可能含病歷號或證號";
+      if (v.length >= 3 && v.filter((x) => /^[A-Z]{0,3}-?\d[\d ]{3,38}\d[A-Z]{0,2}$/.test(x)).length >= v.length * 0.9 && (new Set(v).size >= v.length * 0.4 || (by >= 0 && new Set(v).size >= Math.max(3, people * 0.7)))) c.hint = "每個人幾乎不同，可能含病歷號或證號";
     });
   }
   // 標題 + 內容 → 欄位
