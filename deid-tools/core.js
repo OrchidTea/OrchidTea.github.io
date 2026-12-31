@@ -193,7 +193,7 @@
     const t = half(raw).replace(/[\s_:.*()\-、,\/"'=]/g, "").toLowerCase();
     if (!t || t.length > 18) return null;
     if (/身[分份]證|居留證|統一?證號|^證號|身證|^idno$|^id$|^pid$|idnumber|nationalid|personid/.test(t)) return "id";
-    if (/病歷(號碼?|碼|編號|no|序號)|^病歷$|^chart|^mrn$|^病號$|病例號/.test(t)) return "chart";
+    if (/病[歷历例](號碼?|号码?|碼|編號|no|序號|id)|^病[歷历]$|^chart|^mrn$|^病號$|^(patient|pat|pt)(no|number)$/.test(t)) return "chart";
     if (/生日|出生(年月日|日期?|年)?$|出生年月|出生日|birth|^dob$/.test(t)) return "birth";
     if (/電話|手機|行動|聯絡方式|^tel|phone|mobile|傳真|^fax/.test(t)) return "phone";
     if (/地址|住址|戶籍地?$|居住地$|住所$|^addr/.test(t) && !/email|電子|ip/.test(t)) return "addr";
@@ -222,7 +222,8 @@
     addr: new RegExp(ADDR_SRC, "g"),
     birth: /(?:生日|出生年月日|出生日期?|出生|D\.?O\.?B\.?|birth(?:day| ?date)?)[^\d\n]{0,8}(\d{2,4}\s*[\/\-.年]\s*\d{1,2}\s*[\/\-.月]\s*\d{1,2}\s*日?|\d{6,8})(?!\d)/gi,
     born: /(\d{2,4}\s*[\/\-.年]\s*\d{1,2}\s*[\/\-.月]\s*\d{1,2}\s*日?)(?=\s*出?生(?!效|產|化|理|活|長))/g,
-    chart: /(?:病歷(?:號碼?|編號|碼)?|chart ?(?:no\.?|number)?|MRN)\s*[:：#]?\s*([A-Z]{0,2}-?\d{4,12})/gi,
+    chart: /(?:病[歷例](?:號碼?|編號|碼|序號)|病歷(?=[\s:：#]*[A-Z]{0,2}-?\d)|chart ?(?:no\.?|number)?|MRN)\s*(?:[:：#=(（「『\[]|為|是|no\.?)*\s*([A-Z]{0,2}-?\d{4,12})(?!\d)/gi,
+    chartMore: /^\s*(?:、|，|及|和|與|\/)\s*(\d{4,12})(?![\d\/.\-年])/,
     bed: /(?:床號|床位|病床|bed ?(?:no\.?)?)\s*[:：#]?\s*([0-9A-Z][0-9A-Z\-]{0,8})/gi,
     bed2: /(\d{1,2}[A-Z]\d{0,3}(?:-\d{1,2})?|[A-Z]{0,2}\d{2,4}-\d{1,2})(?=\s*床)/gi,
     name: new RegExp(`(?:姓名|病人|病患|個案|患者|案主|家屬|聯絡人|監護人|主治醫師|填表人|通報人|護理師|醫師|照顧者)(?:姓名)?\\s*[:：]\\s*(${HN}{2,4}|[A-Z][A-Za-z'\\-]+(?:[ ,]+[A-Z][A-Za-z'\\-]*){1,3})(?![${HAN}])`, "g"),
@@ -244,7 +245,12 @@
     if (/\d/.test(s)) {
       each(RX.birth, (m) => { const a = m.index + m[0].length - m[1].length; if (dateOf(m[1])) add("birth", a, a + m[1].length); });
       each(RX.born, (m) => { if (dateOf(m[1])) add("birth", m.index, m.index + m[1].length); });
-      each(RX.chart, (m) => add("chart", m.index + m[0].length - m[1].length, m.index + m[0].length));
+      each(RX.chart, (m) => {
+        let e = m.index + m[0].length, q;
+        if (/^病歷\s*\d/.test(m[0]) && (m[1].length < 5 || dateOf(m[1]) || /^\s*[年筆份件本]/.test(s.slice(e)))) return; // 「病歷2024」「病歷 20261103」比較像日期，留給複查
+        add("chart", e - m[1].length, e);
+        while ((q = RX.chartMore.exec(raw.slice(e))) && q[1].length === digits(m[1]).length) { e += q[0].length; add("chart", e - q[1].length, e); } // 「病歷號 1234567、2345678」
+      });
       each(RX.phone, (m) => {
         const a = m.index, b = a + m[0].length, core = m[0].replace(/(#|分機|轉).*$/, ""), n = digits(core).length;
         if (/[0-9A-Z]/i.test(s[a - 1] || "") || (/\d/.test(s[b] || "")) || /-/.test(s[a - 1] || "")) return;
@@ -316,16 +322,41 @@
       const len = {};
       v.forEach((x) => { if (/^\d{6,10}$/.test(x)) len[x.length] = (len[x.length] || 0) + 1; });
       const top = Math.max.apply(null, [0].concat(Object.keys(len).map((k) => len[k])));
-      if (top / n >= 0.85 && uniq / n > (n < 6 ? 0.5 : 0.3)) return { type: "chart", sure: false };
+      const step = v.filter((x, i) => i && +x - +v[i - 1] === 1).length;
+      if (top / n >= 0.85 && uniq / n > (n < 6 ? 0.5 : 0.3)) {
+        if (n >= 4 && part((x) => /0$/.test(x)) >= 0.6) return { type: null, sure: true }; // 多半是整數，像金額
+        if (n >= 3 && step === n - 1 && +v[0] < 1000) return { type: null, sure: true }; // 從小號連續編下來，像流水號
+        return { type: "chart", sure: false };
+      }
     }
     return { type: null, sure: true };
   }
   // 每個人固定一個號碼的欄位，多半是病歷號；像編號、信箱的欄位也提醒一下
-  const HINT = /員工?編號?|職編|工號|護照|帳號|卡號|證號|執照|健保卡|e-?mail|電子郵件|信箱|郵件|line ?id|車牌/i;
+  const MONEY = /金額|點數|費用?$|[單總售]價|價格|數量|總量|合計|小計|醫令|藥品代|項目代|診療項目|機構代/;
+  const HINT = /病[人患](id|號碼?|編號|代號)|patient ?id|員工?編號?|職編|工號|護照|帳號|卡號|證號|執照|健保卡|e-?mail|電子郵件|信箱|郵件|line ?id|車牌/i;
   function relate(cols, rows) {
     const who = cols.findIndex((c) => c.type === "id"), by = who >= 0 ? who : cols.findIndex((c) => c.type === "name" && !OTHERS.test(c.name || ""));
+    // 沒有標題、只憑樣子猜的病歷號：同一個人要固定一個號碼，不同人不會共用，否則比較像金額、代碼或流水號
+    const guess = cols.map((c, i) => ({ c, i })).filter((q) => q.c.type === "chart" && !q.c.sure && !q.c.name);
+    const WARN = "是一串數字，不確定是不是病歷號";
+    guess.forEach((q) => {
+      const a = new Map(), b = new Map();
+      let same = 0, bad = 0, zero = 0, n = 0;
+      if (by >= 0) for (const r of rows) {
+        const p = norm(r[by] || ""), v = norm(r[q.i] || "");
+        if (!p || !v) continue;
+        n++; if (v[0] === "0") zero++;
+        if (a.has(p) || b.has(v)) { if ((a.has(p) && a.get(p) !== v) || (b.has(v) && b.get(v) !== p)) bad++; else same++; }
+        if (!a.has(p)) a.set(p, v);
+        if (!b.has(v)) b.set(v, p);
+      }
+      q.score = same * 2 + (n ? zero / n : 0) - Math.abs(q.i - by) / 100;
+      if (bad && bad > (same + bad) * 0.2) { q.c.type = null; q.c.sure = true; q.c.hint = WARN; }
+    });
+    const rest = guess.filter((q) => q.c.type).sort((x, y) => y.score - x.score);
+    if (rest.length > 1 || (rest.length && cols.some((c) => c.type === "chart" && c.sure))) rest.slice(cols.some((c) => c.type === "chart" && c.sure) ? 0 : 1).forEach((q) => { q.c.type = null; q.c.sure = true; q.c.hint = WARN; });
     cols.forEach((c, i) => {
-      if (c.type || c.date) return;
+      if (c.type || c.date || c.hint) return;
       if (HINT.test(c.name || "")) { c.hint = "這一欄可能也認得出是誰"; return; }
       if (by < 0 || c.name) return;
       const a = new Map(), b = new Map();
@@ -340,7 +371,7 @@
       if (ok && a.size >= 3 && repeat >= 2 && n >= rows.length * 0.5 && !cols.some((q) => q.type === "chart")) { c.type = "chart"; c.sure = false; c.from = "每個人固定一個號碼"; }
     });
     cols.forEach((c, i) => { // 猜不出是什麼、但每列都不同的號碼，提醒使用者看一下
-      if (c.type || c.date || c.hint) return;
+      if (c.type || c.date || c.hint || MONEY.test(c.name || "")) return;
       const v = rows.map((r) => norm(r[i] || "")).filter(Boolean);
       if (v.length >= 3 && v.filter((x) => /^[A-Z]{0,3}-?\d[\d ]{3,38}\d[A-Z]{0,2}$/.test(x)).length >= v.length * 0.9 && new Set(v).size >= v.length * 0.4) c.hint = "每列幾乎不同，可能含病歷號或證號";
     });
@@ -499,7 +530,7 @@
     // 沒有分隔符號的列：看總寬度
     const byW = new Map();
     if (opt.mode !== "sep") for (const i of rest) { const w = widthOf(lines[i].s, ruler); if (!byW.has(w)) byW.set(w, []); byW.get(w).push(i); }
-    const recordish = (s) => !/[。？！]/.test(s) && (/\d{5}/.test(half(s)) || /\S {2,}\S/.test(s)) && widthOf(s, ruler) >= 15;
+    const recordish = (s) => !(all.length <= 3 ? /[。？！、，；：:=]/ : /[。？！]/).test(s) && (/\d{5}/.test(half(s)) || /\S {2,}\S/.test(s)) && widthOf(s, ruler) >= 15;
     const still = [];
     byW.forEach((idx, w) => {
       const r = idx.filter((i) => recordish(lines[i].s));
@@ -1002,6 +1033,7 @@
     if (type === "birth") { const d = dateOf(raw); return d ? d.Y + "-" + d.m + "-" + d.d : s; }
     if (type === "name") return isHan(s[0] || "") ? s.replace(/\s/g, "") : s.replace(/\s+/g, " ");
     if (type === "addr") return s.replace(/\s/g, "").replace(/台/g, "臺");
+    if (type === "chart" && /^0+\d{3,}$/.test(s)) return s.replace(/^0+(?=\d{3})/, ""); // Excel 會吃掉開頭的 0，0012345 和 12345 是同一個號碼
     return s;
   };
   const fill = (skeleton, ds) => { let i = 0; return skeleton.replace(/\d/g, () => (i < ds.length ? ds[i++] : "0")); };
@@ -1129,16 +1161,18 @@
         if (!l) continue;
         for (const n of l) {
           const x = t.substr(i, n), w = all.get(x);
-          if (!w) continue;
-          if (an(x[0]) && an(t[i - 1] || "")) continue;
+          if (!w || x.length !== n) continue; // 靠近結尾時取到的字會比 n 短
+          let a = i;
+          if (w.zero) while (t[a - 1] === "0") a--;
+          if (an(x[0]) && an(t[a - 1] || "")) continue;
           if (an(x[n - 1]) && an(t[i + n] || "")) continue;
-          if (f(i, i + n, w) !== false) { i += n - 1; break; }
+          if (f(a, i + n, w) !== false) { i += n - 1; break; }
         }
       }
     };
   }
 
-  const FORM = /^(病人|病患|個案|患者)?(姓名|電話|手機|聯絡電話|地址|住址|生日|出生日期|出生年月日|身[分份]證(字號|號碼|號)?|病歷號碼?|床號)[:：]?$/;
+  const FORM = /^(病人|病患|個案|患者)?(姓名|電話|手機|聯絡電話|地址|住址|生日|出生日期|出生年月日|身[分份]證(字號|號碼|號)?|病[歷例](號碼?|編號)|床號)[:：]?$/;
 
   /* ───── 轉換 ───── */
   function convert(doc, set) {
@@ -1171,6 +1205,7 @@
       const auto = type === "name" ? (isHan(s[0]) ? n >= 3 && n <= 6 : n >= 5) : type === "birth" || type === "bed" ? false : type === "addr" ? n >= 7 : d >= 6;
       if (type === "birth" || type === "bed" || (!auto && !(type === "name" && n >= 2) && !(type === "chart" && d >= 4))) return;
       if (!known.has(h)) known.set(h, { text: s, type, auto });
+      if (type === "chart" && /^\d+$/.test(h)) { const z = h.replace(/^0+/, ""); if (z.length >= 5) { const o = known.get(z); if (!o) known.set(z, { text: z, type, auto: z.length >= 6, zero: 1 }); else if (o.type === "chart") o.zero = 1; } }
     };
     doc.rows.forEach((row, ri) => {
       const p = { ri, cells: row.cells.map((c, i) => typeOf(row, c, i)) };
@@ -1307,7 +1342,7 @@
     if (on.phone) each(/09\d{8}/g, (m) => { const x = h[m.index - 1] || "", y = h[m.index + 10] || ""; if (/[0-9A-Z]/i.test(x + y)) note(left, m[0], "和前後的字黏在一起，像手機號碼", "phone", loc); });
     if (/\d/.test(h)) {
       if (on.phone) each(/(^|[^0-9A-Z\-.])(0[2-9]\d{7,8}|9\d{8}|\d{4}-\d{4})(?![0-9A-Z\-])/gi, (m) => note(left, m[2], "像電話", "phone", loc));
-      if (on.chart) each(/病歷\D{0,6}(\d{4,})|員(?:工)?(?:編號?|號)\D{0,3}([A-Z]?\d{3,})/gi, (m) => note(left, m[1] || m[2], m[1] ? "像病歷號" : "像員工編號", "chart", loc));
+      if (on.chart) each(/病(?:歷|例(?=[號編碼]))\D{0,6}(\d{3,})|員(?:工)?(?:編號?|號)\D{0,3}([A-Z]?\d{3,})/gi, (m) => note(left, m[1] || m[2], m[1] ? "像病歷號" : "像員工編號", "chart", loc));
       if (on.birth && !c.num) each(/(\d{2,4}[\/\-.年]\d{1,2}[\/\-.月]\d{1,2}日?)(?!\d)|(^|\D)(\d{7,8})(?!\d)/g, (m) => { const v = m[1] || m[3], d = dateOf(v); if (d && d.Y <= NOW - 12 && !(row.g >= 0 && /^\d+$/.test(v) && c.t.trim() === v)) note(left, v, "很早以前的日期，可能是生日", "birth", loc); });
       if (on.addr) each(new RegExp(`${COUNTY}${HN}{1,3}[區鄉鎮市][${HAN}0-9]{0,12}|${HN}{2,4}(?:路|街)${NUM}{1,4}(?:段|巷|號)[0-9${HAN}]{0,8}`, "g"), (m) => note(left, m[0], "像地址", "addr", loc));
     }
