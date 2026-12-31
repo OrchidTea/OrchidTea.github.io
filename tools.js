@@ -1,7 +1,7 @@
 /* 要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。links 的第一個連結是主要按鈕，download 是下載後的檔名，copy 是按下去會複製的文字。 */
 const GROUPS = [
   {
-    title: '文件處理',
+    title: '辦公室工具區',
     tools: [
       {
         name: 'PDF 工具書',
@@ -22,12 +22,7 @@ const GROUPS = [
           { text: '開啟工具', href: 'pdf-tools/ai.html' },
           { text: '下載網頁檔', href: 'pdf-tools/pdf-ai-offline.html', download: 'PDF工具書_AI助手_需要網路.html' }
         ]
-      }
-    ]
-  },
-  {
-    title: '圖片處理',
-    tools: [
+      },
       {
         name: '圖片工具書',
         image: 'assets/image-tools.svg',
@@ -37,11 +32,22 @@ const GROUPS = [
           { text: '開啟工具', href: 'image-tools/' },
           { text: '下載單機版（約 0.5 MB）', href: 'image-tools/image-toolbox-offline.html', download: '圖片工具書_單機版.html' }
         ]
+      },
+      {
+        name: 'QR code 產生器',
+        image: 'qr-tools/icon.svg',
+        text: '把網址或文字做成 QR code，可以加 logo、換顏色，也能選圖片大小和 PNG、JPG、WebP、SVG 格式。',
+        note: '內容和 logo 不會上傳。做好會自動試讀一次，掃不到會提醒你調整。',
+        links: [
+          { text: '開啟工具', href: 'qr-tools/' },
+          { text: '下載單機版（約 0.4 MB）', href: 'qr-tools/qr-code-offline.html', download: 'QR_code產生器_單機版.html' }
+        ]
       }
     ]
   },
   {
-    title: '酒館角色卡',
+    title: 'ST工具區',
+    lead: '酒館帳本和自訂模型管理要裝進 SillyTavern 才能用。在酒館的「擴充」面板按 Install Extension，貼上安裝網址，再重新整理頁面。',
     tools: [
       {
         name: '酒館角色卡工具書',
@@ -52,13 +58,7 @@ const GROUPS = [
           { text: '開啟工具', href: 'https://orchidtea.github.io/st-card-zhtw/' },
           { text: '使用說明', href: 'https://github.com/OrchidTea/st-card-zhtw' }
         ]
-      }
-    ]
-  },
-  {
-    title: '酒館擴充功能',
-    lead: '這一類要裝進 SillyTavern 才能用。在酒館的「擴充」面板按 Install Extension，貼上安裝網址，再重新整理頁面。',
-    tools: [
+      },
       {
         name: '酒館帳本',
         icon: 'M10 8h20v24H10zM15 8v24M19 26v-5M23 26v-9M27 26v-7',
