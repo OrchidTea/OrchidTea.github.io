@@ -1,6 +1,6 @@
 /* 工具切換視窗。工具清單在 tools.js，這裡只管畫面。
    樣式名稱用 sw 開頭加長，避免和各工具頁自己的 .sw、.seg、.on 撞名。
-   首頁有 <main id="tools">，會畫成兩個工具區；其他頁面會把橫幅排成「標題、工具圖示、人物」，點人物回首頁；右下角有「切換工具」，橫幅捲出畫面後旁邊會多一顆回首頁的圓形徽章，左下角浮出現在用的工具圖示和名稱。 */
+   首頁有 <main id="tools">，會畫成兩個工具區；其他頁面會把橫幅排成「標題、工具圖示、人物」，點人物回首頁；右下角有「切換工具」，橫幅捲出畫面後旁邊會多一顆回首頁的圓形徽章，左上角浮出現在用的工具圖示和名稱。 */
 {
   const base = document.currentScript?.src || '';
   const at = p => /^(https?:|data:)/.test(p) || !base ? p : new URL(p, base).href;
@@ -49,7 +49,11 @@
 .swbox .act>:first-child{background:linear-gradient(135deg,#c93b65,#971b46);border-color:#f0c9a0;color:#fff}.swbox .act>:hover{border-color:#fff}
 .swb{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:8px 20px 8px 14px;border:1px solid #f0c9a0;border-radius:28px;background:linear-gradient(135deg,#4a2a63,#971b46);color:#fff;font:700 17px/1.3 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 10px 26px -8px #000a}.swb svg{width:30px;height:30px}
 .swfix{position:fixed;right:16px;bottom:16px;z-index:8;display:flex;align-items:center;gap:10px;pointer-events:none}.swfix>*{pointer-events:auto}
-.swgo{width:56px;height:56px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #f0c9a0,0 10px 26px -8px #000a;background:#260b31;transition:opacity .2s,transform .2s,visibility .2s}.swgo img{display:block;width:100%;height:100%}.swgo.off{opacity:0;visibility:hidden;transform:translateY(10px)}.swgo:hover{box-shadow:0 0 0 3px #f0cf95,0 10px 26px -8px #000a}.swgo:focus-visible{outline:3px solid #971b46;outline-offset:4px}
+.swgo{position:relative;width:56px;height:56px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #f0c9a0,0 10px 26px -8px #000a;background:#260b31;transition:opacity .2s,transform .2s,visibility .2s}.swgo img{display:block;width:100%;height:100%}.swgo.off{opacity:0;visibility:hidden;transform:translateY(10px)}.swgo:hover{box-shadow:0 0 0 3px #f0cf95,0 10px 26px -8px #000a}.swgo:focus-visible{outline:3px solid #971b46;outline-offset:4px}
+/* 滑鼠移到徽章上，徽章上方跳出對話框。 */
+.swtip{position:absolute;left:50%;bottom:calc(100% + 15px);padding:7px 16px;border:2px solid #f0c9a0;border-radius:18px;background:#fffaf2;color:#4a2a63;font:700 17px/1.35 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;white-space:nowrap;box-shadow:0 10px 24px -8px #000a;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,8px) scale(.7);transform-origin:50% calc(100% + 10px);transition:opacity .15s,transform .25s cubic-bezier(.3,1.45,.5,1),visibility .15s}
+.swtip::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;background:inherit;border:solid #f0c9a0;border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg)}
+.swgo:focus-visible .swtip{opacity:1;visibility:visible;transform:translate(-50%,0)}@media(hover:hover){.swgo:hover .swtip{opacity:1;visibility:visible;transform:translate(-50%,0)}}.swgo.off .swtip{visibility:hidden}
 .swnow{position:fixed;left:12px;top:8px;z-index:8;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);box-sizing:border-box;min-height:50px;padding:3px 13px 3px 5px;border:1px solid #f0c9a0;border-radius:27px;background:#fffaf2;color:#4a2a63;box-shadow:0 10px 26px -10px #000a;font:700 15px/1.25 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;pointer-events:none;transition:opacity .2s,transform .2s,visibility .2s}.swnow img{display:block;width:42px;height:42px;flex:none;object-fit:contain}.swnow.off{opacity:0;visibility:hidden;transform:translateY(-10px)}
 @media(min-width:701px){.swnow{left:16px;font-size:16px}}
 /* 圖示浮在左上角：窄畫面把會黏在上緣的東西往下讓，寬畫面讓內容往右讓。 */
@@ -70,7 +74,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
 @media(max-width:700px){.swhd.swhd.swhd .hero{height:auto;grid-template:auto 62px/minmax(0,1fr) 34%;gap:0 8px}.swhd.swhd.swhd .hero>.swti{grid-area:1/1;padding:16px 0 2px}.swhd.swhd.swhd h1{font-size:clamp(23px,6.7vw,28px);margin-bottom:8px}.swhd.swhd .local{font-size:14px;line-height:1.45;padding:5px 12px}.swhd .intro{display:none}
 .swpop{grid-area:2/1;container-type:normal;display:flex;gap:4px;align-items:center}.swpop span{position:static;translate:none;width:min(20%,52px)}.swpop span:nth-child(n+6){display:none}.swpop span:nth-child(even){margin-top:-10px}.swme{grid-area:1/2/3/3;min-height:150px}.swhd.swhd.swhd .swme img{width:calc(100% + 14px)}.swme b{bottom:8px;font-size:14px;padding:4px 11px}.swgo{width:50px;height:50px}.swfix{right:12px;bottom:12px;gap:8px}}
 @media(prefers-reduced-motion:no-preference){.swpop span{animation:swpop .6s calc(var(--k)*55ms + .1s) cubic-bezier(.3,1.45,.5,1) backwards}.swpop img{animation:swbob calc(3.4s + var(--k)*.17s) calc(var(--k)*-.6s) ease-in-out infinite alternate}@keyframes swpop{from{opacity:0;transform:translateX(60px) scale(.15) rotate(50deg)}}@keyframes swbob{from{transform:translateY(-4px) rotate(-2deg)}to{transform:translateY(4px) rotate(2deg)}}}
-@media(prefers-reduced-motion:reduce){.swme img,.swgo,.swnow{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.swme img,.swgo,.swtip,.swnow{transition:none!important}}
 @media print{.swfix,.swnow{display:none}}
 @media(max-width:700px){
 .swb{min-height:48px;padding:6px 16px 6px 10px;font-size:16px}.swb svg{width:26px;height:26px}
@@ -152,7 +156,8 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     const tool = GROUPS[gi].tools.find(t => t.links[0].href && at(t.links[0].href) === path), cur = tool?.name || ' ';
     const head = document.querySelector('header'), hero = head?.querySelector('.hero'), backs = [];
     const back = (cls, ...kids) => { const a = make('a', { className: cls, href: at('./'), title: '回工具書首頁', 'aria-label': '回工具書首頁' }, ...kids); backs.push(a); return a; };
-    const badge = back('swgo off', make('img', { src: at('assets/mark.webp'), alt: '', width: 56, height: 56 })), says = make('b', { textContent: '回首頁' });
+    const tip = make('span', { className: 'swtip', textContent: '回首頁' }), badge = back('swgo off', make('img', { src: at('assets/mark.webp'), alt: '', width: 56, height: 56 }), tip), says = make('b', { textContent: '回首頁' });
+    badge.removeAttribute('title'); // 徽章有自己的對話框，不再跳出瀏覽器的小字。
     // 往下捲時浮在左上角，讓人知道現在用的是哪個工具；標題已經有名稱，所以不重複唸給螢幕報讀軟體聽。
     const name = make('b', { textContent: cur }), now = tool && make('div', { className: 'swnow off', 'aria-hidden': 'true' }, picture(tool), name);
     if (hero) {
@@ -169,7 +174,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       new IntersectionObserver(([e]) => { for (const x of [badge, now]) x?.classList.toggle('off', e.isIntersecting); }).observe(head);
     } else badge.classList.remove('off');
     // 已經放進檔案或打過字時改開新分頁，做到一半的內容才不會不見。
-    const keep = e => { const t = e.target; if (!e.isTrusted || t.closest?.('.swbox') || (e.type === 'input' && !t.matches?.('textarea,[contenteditable],input:not([type]),input[type=text],input[type=url],input[type=search],input[type=number]')) || (e.type === 'change' && t.type !== 'file')) return; says.textContent = '另開首頁'; for (const a of backs) { a.target = '_blank'; a.rel = 'noopener'; a.title = '開新分頁回首頁，這頁內容會留著'; a.setAttribute('aria-label', a.title); } for (const k of ['input', 'change', 'drop', 'paste']) removeEventListener(k, keep, true); };
+    const keep = e => { const t = e.target; if (!e.isTrusted || t.closest?.('.swbox') || (e.type === 'input' && !t.matches?.('textarea,[contenteditable],input:not([type]),input[type=text],input[type=url],input[type=search],input[type=number]')) || (e.type === 'change' && t.type !== 'file')) return; says.textContent = tip.textContent = '另開首頁'; for (const a of backs) { a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', '開新分頁回首頁，這頁內容會留著'); if (a !== badge) a.title = a.getAttribute('aria-label'); } for (const k of ['input', 'change', 'drop', 'paste']) removeEventListener(k, keep, true); };
     for (const k of ['input', 'change', 'drop', 'paste']) addEventListener(k, keep, true);
     const last = () => {
       const wide = getComputedStyle(document.querySelector('main') || document.body).maxWidth; if (wide.endsWith('px')) document.body.style.setProperty('--mw', wide);
