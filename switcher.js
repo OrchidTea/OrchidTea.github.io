@@ -75,6 +75,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
 .swpop{grid-area:2/1;container-type:normal;display:flex;gap:4px;align-items:center}.swpop span{position:static;translate:none;width:min(20%,52px)}.swpop span:nth-child(n+6){display:none}.swpop span:nth-child(even){margin-top:-10px}.swme{grid-area:1/2/3/3;min-height:150px}.swhd.swhd.swhd .swme img{width:calc(100% + 14px)}.swme b{bottom:8px;font-size:14px;padding:4px 11px}.swgo{width:50px;height:50px}.swfix{right:12px;bottom:12px;gap:8px}}
 @media(prefers-reduced-motion:no-preference){.swpop span{animation:swpop .6s calc(var(--k)*55ms + .1s) cubic-bezier(.3,1.45,.5,1) backwards}.swpop img{animation:swbob calc(3.4s + var(--k)*.17s) calc(var(--k)*-.6s) ease-in-out infinite alternate}@keyframes swpop{from{opacity:0;transform:translateX(60px) scale(.15) rotate(50deg)}}@keyframes swbob{from{transform:translateY(-4px) rotate(-2deg)}to{transform:translateY(4px) rotate(2deg)}}}
 @media(prefers-reduced-motion:reduce){.swme img,.swgo,.swtip,.swnow{transition:none!important}}
+.swask{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:24px 24px 20px;border:1px solid #f0c9a0;border-radius:18px;background:#fffaf2;color:#4a2a63;box-shadow:0 24px 60px -12px #000c;font-family:"Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;text-align:center}.swask::backdrop{background:#12051ab3}.swask p{margin:0 0 20px;font-size:19px;font-weight:700;line-height:1.6;color:inherit;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}.swask div{display:flex;gap:10px}.swask button{flex:1;min-height:48px;margin:0;padding:8px 12px;border:1.5px solid #971b46;border-radius:12px;background:#fff;color:#971b46;font-family:inherit;font-size:17px;font-weight:700;line-height:1.3;cursor:pointer}.swask .stay{background:#971b46;color:#fff}.swask button:hover{box-shadow:0 0 0 3px #f0cf95}.swask button:focus-visible{outline:3px solid #4a2a63;outline-offset:3px}
 @media print{.swfix,.swnow{display:none}}
 @media(max-width:700px){
 .swb{min-height:48px;padding:6px 16px 6px 10px;font-size:16px}.swb svg{width:26px;height:26px}
@@ -95,6 +96,58 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     const b = make('button', { type: 'button', textContent: l.text });
     b.onclick = async () => { try { await navigator.clipboard.writeText(l.copy); b.textContent = '已複製'; } catch { b.textContent = '請長按上面的網址複製'; } setTimeout(() => b.textContent = l.text, 2500); };
     return b;
+  };
+
+  /* 還沒存檔就要離開時先問一聲。
+     有放檔案、打字或編輯就記成「還沒存」，真的送出下載才算存好；複製不算。工具用按鈕或拖曳改內容時，會自己呼叫 touched()。 */
+  const guard = path => {
+    const $ = id => document.getElementById(id), full = id => !!$(id)?.value.trim(), seen = id => !!$(id) && !$(id).hidden;
+    const page = path.replace(at('./'), ''), hint = ['l2', 'l3'].map(id => $(id)?.textContent);
+    // 同一頁裡互不相干的內容分開記，例如圖片的「壓縮」和「編輯」。
+    const part = () => page === 'image-tools/' ? { '#edit': 'edit', '#convert': 'convert' }[location.hash] || 'compress' : page === 'deid-tools/' && location.hash === '#restore' ? 'restore' : '';
+    // 畫面上現在有沒有會不見、而且可以存的東西。
+    const has = p => ({
+      'pdf-tools/': () => seen('tool') && $('list').childElementCount > 0 && !(seen('mo') && !$('mo').querySelector('#save,#savez')),
+      'pdf-tools/ai.html': () => ['text', 'res', 'ask', 'words'].some(full),
+      'image-tools/': () => p === 'edit' ? !!$('body').firstChild : $('list').childElementCount > 0,
+      'deid-tools/': () => p ? ['l2', 'l3'].some((id, i) => $(id).textContent !== hint[i]) && !($('undone').firstChild && !$('save3')) : seen('setup') && !($('result').firstChild && !$('save1')),
+      'qr-tools/': () => full('text') || seen('logorow'),
+      'slide-tools/': () => seen('work') || seen('prog')
+    }[page]?.() ?? false);
+    // 要存幾個檔才算存完：一次做出好幾個檔時，要全部存過，或存成一個 ZIP。
+    const need = () => page === 'deid-tools/' ? document.querySelectorAll('#save1,#save2').length || 1 : page === 'pdf-tools/' ? document.querySelectorAll('#mo .fl').length || 1 : page === 'image-tools/' && part() !== 'edit' ? $('list').childElementCount : 1;
+    const todo = new Set(), kept = new Set(); let now = part(), going = false;
+    const settle = () => { if (!has(now)) todo.delete(now); return todo.size > 0; };
+    const stop = e => { if (!going && settle()) { e.preventDefault(); e.returnValue = true; } };
+    const touch = window.touched = () => { todo.add(now); kept.clear(); addEventListener('beforeunload', stop); };
+    const saved = name => { kept.add(name); if (/\.zip$/i.test(name) || kept.size >= need()) todo.delete(now); if (!todo.size) removeEventListener('beforeunload', stop); };
+    let box, leave;
+    const ask = f => {
+      leave = f;
+      if (!box) {
+        box = make('dialog', { className: 'swask', 'aria-labelledby': 'swask' }, make('p', { id: 'swask', textContent: '目前尚未存檔，是否離開頁面？' }), make('div', {}, make('button', { type: 'button', className: 'stay', textContent: '留下', onclick: () => box.close() }), make('button', { type: 'button', textContent: '離開', onclick: () => { box.close(); leave(); } })));
+        document.body.append(box);
+      }
+      if (!box.open) box.showModal(); box.firstChild.nextSibling.firstChild.focus();
+    };
+    const mine = e => e.target.closest?.('main') && !e.target.closest('#pgn,#jump,#prov,#model,#base,#key,#keep,#ok');
+    for (const k of ['input', 'change']) addEventListener(k, e => { if (mine(e)) touch(); }, true);
+    for (const k of ['drop', 'paste']) addEventListener(k, e => { if ((e.dataTransfer || e.clipboardData)?.files.length) touch(); }, true);
+    addEventListener('click', e => {
+      const a = e.target.closest?.('a[href]'), b = e.target.closest?.('main button');
+      if (a?.download && a.href.startsWith('blob:')) return saved(a.download);
+      if (b?.matches('#run,#mask,#undo,#nologo')) touch();
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target && a.target !== '_self' || a.hasAttribute('download')) return;
+      if (a.href.split('#')[0] === location.href.split('#')[0] && a.href.includes('#') || !settle()) return;
+      e.preventDefault(); ask(() => { going = true; location.href = a.href; });
+    }, true);
+    // 只換網址的 # 也會清掉內容的兩個地方：PDF 工具書換功能、離開圖片編輯。
+    addEventListener('hashchange', e => {
+      const loses = page === 'pdf-tools/' || now === 'edit';
+      if (loses && has(now) && todo.has(now)) { e.stopImmediatePropagation(); const to = e.newURL; history.pushState(null, '', e.oldURL); return ask(() => { todo.delete(now); location.href = to; }); }
+      settle(); kept.clear(); now = part();
+    }, true);
+    addEventListener('pageshow', () => { going = false; });
   };
 
   const home = document.getElementById('tools');
@@ -154,9 +207,9 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     const path = location.href.split(/[?#]/)[0].replace(/index\.html$/, '');
     const gi = Math.max(0, GROUPS.findIndex(g => g.tools.some(t => t.links[0].href && at(t.links[0].href) === path)));
     const tool = GROUPS[gi].tools.find(t => t.links[0].href && at(t.links[0].href) === path), cur = tool?.name || ' ';
-    const head = document.querySelector('header'), hero = head?.querySelector('.hero'), backs = [];
-    const back = (cls, ...kids) => { const a = make('a', { className: cls, href: at('./'), title: '回工具書首頁', 'aria-label': '回工具書首頁' }, ...kids); backs.push(a); return a; };
-    const tip = make('span', { className: 'swtip', textContent: '回首頁' }), badge = back('swgo off', make('img', { src: at('assets/mark.webp'), alt: '', width: 56, height: 56 }), tip), says = make('b', { textContent: '回首頁' });
+    const head = document.querySelector('header'), hero = head?.querySelector('.hero');
+    const back = (cls, ...kids) => make('a', { className: cls, href: at('./'), title: '回首頁', 'aria-label': '回首頁' }, ...kids);
+    const tip = make('span', { className: 'swtip', textContent: '回首頁' }), badge = back('swgo off', make('img', { src: at('assets/mark.webp'), alt: '', width: 56, height: 56 }), tip);
     badge.removeAttribute('title'); // 徽章有自己的對話框，不再跳出瀏覽器的小字。
     // 往下捲時浮在左上角，讓人知道現在用的是哪個工具；標題已經有名稱，所以不重複唸給螢幕報讀軟體聽。
     const name = make('b', { textContent: cur }), now = tool && make('div', { className: 'swnow off', 'aria-hidden': 'true' }, picture(tool), name);
@@ -168,14 +221,12 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       const bits = ['pdf', 'photo', 'qr', 'card', 'slide', 'ledger', 'idcard', 'sign', 'tune', 'cut', 'ai', 'lock'].map(n => `assets/i-${n}.webp`).filter(f => f !== tool?.image).slice(0, spots.length);
       hero.replaceChildren(side,
         make('div', { className: 'swpop', 'aria-hidden': 'true' }, ...bits.map((f, k) => { const [x, y, w, r] = spots[k]; return make('span', { style: `--k:${bits.length - k};--x:${x};--y:${y};--w:${w};--r:${r}` }, make('img', { src: at(f), alt: '' })); })),
-        back('swme', make('img', { src: at('assets/guide.webp'), alt: '', width: 760, height: 904 }), says));
+        back('swme', make('img', { src: at('assets/guide.webp'), alt: '', width: 760, height: 904 }), make('b', { textContent: '回首頁' })));
       head.classList.add('swhd');
       // 橫幅捲出畫面後，才出現回首頁的徽章和現在的工具。
       new IntersectionObserver(([e]) => { for (const x of [badge, now]) x?.classList.toggle('off', e.isIntersecting); }).observe(head);
     } else badge.classList.remove('off');
-    // 已經放進檔案或打過字時改開新分頁，做到一半的內容才不會不見。
-    const keep = e => { const t = e.target; if (!e.isTrusted || t.closest?.('.swbox') || (e.type === 'input' && !t.matches?.('textarea,[contenteditable],input:not([type]),input[type=text],input[type=url],input[type=search],input[type=number]')) || (e.type === 'change' && t.type !== 'file')) return; says.textContent = tip.textContent = '另開首頁'; for (const a of backs) { a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', '開新分頁回首頁，這頁內容會留著'); if (a !== badge) a.title = a.getAttribute('aria-label'); } for (const k of ['input', 'change', 'drop', 'paste']) removeEventListener(k, keep, true); };
-    for (const k of ['input', 'change', 'drop', 'paste']) addEventListener(k, keep, true);
+    guard(path);
     const last = () => {
       const wide = getComputedStyle(document.querySelector('main') || document.body).maxWidth; if (wide.endsWith('px')) document.body.style.setProperty('--mw', wide);
       // PDF 工具書打開其中一項功能時，顯示那一項的名稱，例如「合併 PDF」。

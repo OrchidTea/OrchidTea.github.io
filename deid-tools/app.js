@@ -32,7 +32,7 @@
   }
   const marks = () => { $("quick").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(D.TYPES.every((t) => how[t] === b.value)))); };
   WAYS.forEach((w) => $("quick").append(el("button", { value: w, textContent: "全部用" + D.HOW[w], onclick: () => { D.TYPES.forEach((t) => { how[t] = w; }); drawHow(); stale(); } })));
-  const stale = () => { if (st) { st.result = null; $("result").replaceChildren(); $("run").textContent = "開始去個資"; } };
+  const stale = () => { if (st) { if (window.touched) window.touched(); st.result = null; $("result").replaceChildren(); $("run").textContent = "開始去個資"; } };
 
   async function load(file) {
     await work("正在讀取檔案…", async () => {

@@ -1022,6 +1022,7 @@
       if (!pic) return;
       pic = { ...pic, out: null };
       ed = stage(pic, IMAGE, b, () => {
+        if (window.touched) window.touched();
       });
     }
     async function add(files) {

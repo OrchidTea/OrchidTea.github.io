@@ -939,7 +939,7 @@ function options() {
   $('opts').replaceChildren(...boxes.map(b => b[1])); show();
 }
 let rename = null, ran = 0;
-function stale() { $('mo').hidden = true; $('mo').replaceChildren(); $('happy').hidden = true; rename = null; ran++; }
+function stale() { window.touched?.(); $('mo').hidden = true; $('mo').replaceChildren(); $('happy').hidden = true; rename = null; ran++; }
 function lockBox(it, done) { const pw = el('input', { type: 'password', autocomplete: 'off', ariaLabel: '開啟密碼' }), go = async () => { it.password = pw.value; await openPdf(it); done(); }; pw.onkeydown = e => { if (e.key === 'Enter') go(); }; return el('div', { className: 'rg' }, pw, el('button', { textContent: '解鎖', onclick: go })); }
 const ready = () => items.length && items.every(i => i.state === 'ok' || tool.broken && i.state === 'bad');
 function draw() {
@@ -1004,7 +1004,7 @@ let sorting = Promise.resolve();
 function sortable(grid, file, undo, sizeBox) {
   const first = [...grid.children], original = file[1], mine = ran, number = () => [...grid.children].forEach((b, i) => b.querySelector('span').textContent = `第 ${i + 1} 頁`);
   const commit = () => {
-    const order = [...grid.children].map(b => first.indexOf(b)), same = order.every((n, i) => n === i); number(); undo.disabled = same;
+    const order = [...grid.children].map(b => first.indexOf(b)), same = order.every((n, i) => n === i); number(); undo.disabled = same; window.touched?.();
     sorting = sorting.then(async () => { if (mine !== ran) return; if (same) file[1] = original; else { const out = await PDFDocument.create(); for (const p of await out.copyPages(await PDFDocument.load(original, { updateMetadata: false }), order)) out.addPage(p); file[1] = await finish(out); } sizeBox.textContent = size(file[1].length); })
       .catch(e => { console.error(e); grid.replaceChildren(...first); file[1] = original; number(); say('無法調整這份 PDF 的順序，已恢復原本順序。'); });
   };
