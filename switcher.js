@@ -1,6 +1,6 @@
 /* 工具切換視窗。工具清單在 tools.js，這裡只管畫面。
    樣式名稱用 sw 開頭加長，避免和各工具頁自己的 .sw、.seg、.on 撞名。
-   首頁有 <main id="tools">，會畫成兩個大按鈕；其他頁面載入後，右下角會多一顆「切換工具」。 */
+   首頁有 <main id="tools">，會畫成兩個工具區；其他頁面會把橫幅排成「標題、工具圖示、人物」，點人物回首頁；右下角有「切換工具」，橫幅捲出畫面後旁邊會多一顆回首頁的圓形徽章，左下角浮出現在用的工具圖示和名稱。 */
 {
   const base = document.currentScript?.src || '';
   const at = p => /^(https?:|data:)/.test(p) || !base ? p : new URL(p, base).href;
@@ -35,7 +35,7 @@
 .swbox .row{grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px;border:1px solid var(--l);border-radius:14px;background:#ffffff0d;overflow:hidden;transition:background .2s,border-color .2s}
 .swbox .row:hover{background:#ffffff1a}.swbox .swon .row{border-color:var(--a);background:#c93b6540}
 .swbox .pick{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;min-height:62px;padding:8px 8px 8px 10px;text-align:left;font-weight:700;line-height:1.35}
-.swbox .pick>:first-child{width:44px;height:44px;border-radius:11px;object-fit:cover;object-position:18% 50%;background:linear-gradient(140deg,#7b4a94,#b3386a)}.swbox .pick svg{padding:6px;color:#fffaf3}
+.swbox .pick>:first-child{width:44px;height:44px;border-radius:11px;object-fit:contain;padding:2px;background:linear-gradient(140deg,#7b4a94,#b3386a)}.swbox .pick svg{padding:6px;color:#fffaf3}
 .swbox .pick small{display:block;font-weight:400;font-size:14px;color:var(--g)}
 .swbox .jump{width:56px;display:grid;place-items:center;border-left:1px solid var(--l);color:var(--a)}.swbox .jump:hover{background:#c93b65;color:#fff}
 .swbox .more{grid-column:2;grid-row:1/-1;padding:18px 20px 20px;border:1px solid var(--l);border-radius:16px;background:#0f051966;align-self:stretch;display:flex;flex-direction:column}
@@ -47,10 +47,33 @@
 .swbox .act{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:8px}
 .swbox .act>*{min-height:48px;display:inline-flex;align-items:center;padding:8px 20px;border:1.5px solid var(--a);border-radius:26px;font-size:16px;font-weight:700;text-decoration:none;color:var(--a)}
 .swbox .act>:first-child{background:linear-gradient(135deg,#c93b65,#971b46);border-color:#f0c9a0;color:#fff}.swbox .act>:hover{border-color:#fff}
-.swb{position:fixed;right:16px;bottom:16px;z-index:8;display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:8px 20px 8px 14px;border:1px solid #f0c9a0;border-radius:28px;background:linear-gradient(135deg,#4a2a63,#971b46);color:#fff;font:700 17px/1.3 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 10px 26px -8px #000a}.swb svg{width:30px;height:30px}
-@media print{.swb{display:none}}
+.swb{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:8px 20px 8px 14px;border:1px solid #f0c9a0;border-radius:28px;background:linear-gradient(135deg,#4a2a63,#971b46);color:#fff;font:700 17px/1.3 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 10px 26px -8px #000a}.swb svg{width:30px;height:30px}
+.swfix{position:fixed;right:16px;bottom:16px;z-index:8;display:flex;align-items:center;gap:10px;pointer-events:none}.swfix>*{pointer-events:auto}
+.swgo{width:56px;height:56px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #f0c9a0,0 10px 26px -8px #000a;background:#260b31;transition:opacity .2s,transform .2s,visibility .2s}.swgo img{display:block;width:100%;height:100%}.swgo.off{opacity:0;visibility:hidden;transform:translateY(10px)}.swgo:hover{box-shadow:0 0 0 3px #f0cf95,0 10px 26px -8px #000a}.swgo:focus-visible{outline:3px solid #971b46;outline-offset:4px}
+.swnow{position:fixed;left:12px;top:8px;z-index:8;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 24px);box-sizing:border-box;min-height:50px;padding:3px 13px 3px 5px;border:1px solid #f0c9a0;border-radius:27px;background:#fffaf2;color:#4a2a63;box-shadow:0 10px 26px -10px #000a;font:700 15px/1.25 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;pointer-events:none;transition:opacity .2s,transform .2s,visibility .2s}.swnow img{display:block;width:42px;height:42px;flex:none;object-fit:contain}.swnow.off{opacity:0;visibility:hidden;transform:translateY(-10px)}
+@media(min-width:701px){.swnow{left:16px;font-size:16px}}
+/* 圖示浮在左上角：窄畫面把會黏在上緣的東西往下讓，寬畫面讓內容往右讓。 */
+@media(max-width:1259px){html:has(.swnow){scroll-padding-top:62px}body:has(.swnow) main .ed{height:clamp(560px,calc(100vh - 76px),1100px)}body:has(.swnow) main .see{top:64px}}
+@media(min-width:1260px){.swnow{left:8px;top:16px;width:clamp(92px,7.2vw,138px);flex-direction:column;gap:4px;padding:0;border:0;background:none;box-shadow:none;text-align:center;font-size:clamp(14px,.95vw,17px)}.swnow img{width:82%;height:auto;filter:drop-shadow(0 6px 9px #12051f66)}.swnow b{max-width:100%;padding:4px 3px;min-width:80%;border:1px solid #f0c9a0;border-radius:14px;background:#fffaf2;box-shadow:0 6px 16px -8px #000a}
+body.editing main,body:has(.ed) main{--mw:1500px}body:has(.swnow) main{padding-left:max(2vw,16px,calc(clamp(92px,7.2vw,138px) + 22px - max(0px,(100vw - var(--mw,1120px))/2)))}}
+header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);background:#260b31}body:has(#tool:not([hidden])) header.swhd.swhd{--h:clamp(132px,11vw,160px)}
+.swhd::before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(38% 95% at 78% 62%,#c9487a73,transparent),radial-gradient(34% 90% at 50% 30%,#7b4ab066,transparent)}
+.swhd.swhd .bn{inset:0;width:100%;height:100%;object-fit:cover;object-position:0 50%;opacity:1}
+.swhd.swhd.swhd .hero{position:relative;z-index:2;max-width:1600px;height:var(--h);margin:auto;padding:0;display:grid;grid-template:100%/auto minmax(0,1fr) calc(var(--h)*1.16);gap:clamp(10px,2vw,32px);align-items:center}
+.swhd.swhd.swhd .hero>.swti{padding:0;min-width:0}.swhd.swhd.swhd h1{display:flex;align-items:center;gap:.35em;margin:0 0 12px;word-break:keep-all;text-wrap:balance;font-size:clamp(28px,3vw,44px);line-height:1.2}.swhd.swhd.swhd h1 a{display:flex;align-items:center;gap:.35em;color:inherit;text-decoration:none}
+.swhd.swhd.swhd .hero h1 img{width:1.75em;height:1.75em;max-width:none;margin:0;flex:none;object-fit:contain;justify-self:auto;filter:drop-shadow(0 5px 8px #12051f80)}
+.swhd.swhd .local{margin:0}
+.swpop{position:relative;align-self:stretch;container-type:size;pointer-events:none}.swpop span{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:min(var(--w)*1.3cqw,var(--w)*3.9cqh);translate:-50% -50%;rotate:calc(var(--r)*1deg)}.swhd.swhd.swhd .swpop img{display:block;width:100%;max-width:none;filter:drop-shadow(0 6px 9px #12051f80)}
+.swme{position:relative;display:block;align-self:stretch;color:#fff1d6;text-decoration:none;touch-action:manipulation}.swhd.swhd.swhd .swme img{display:block;position:absolute;top:8px;left:0;width:100%;height:auto;max-width:none;filter:drop-shadow(0 10px 18px #12051f99);transform-origin:50% 90%;transition:transform .25s cubic-bezier(.3,1.45,.5,1)}.swme:hover img{transform:scale(1.04)}
+.swme b{position:absolute;left:50%;bottom:10px;translate:-50% 0;white-space:nowrap;padding:5px 14px;border:1px solid #f0c9a0;border-radius:20px;background:linear-gradient(135deg,#4a2a63,#971b46);font:700 15px/1.4 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 6px 16px -6px #000a}.swme:hover b{border-color:#fff}.swme:focus-visible{outline:3px solid #f0cf95;outline-offset:-4px;border-radius:18px}
+@media(min-width:701px) and (max-width:1000px){.swpop{display:flex;flex-wrap:wrap;align-content:center;justify-content:space-around;gap:12px 4px}.swpop span{position:static;translate:none;width:min(29%,74px)}.swpop span:nth-child(n+7){display:none}}
+@media(max-width:700px){.swhd.swhd.swhd .hero{height:auto;grid-template:auto 62px/minmax(0,1fr) 34%;gap:0 8px}.swhd.swhd.swhd .hero>.swti{grid-area:1/1;padding:16px 0 2px}.swhd.swhd.swhd h1{font-size:clamp(23px,6.7vw,28px);margin-bottom:8px}.swhd.swhd .local{font-size:14px;line-height:1.45;padding:5px 12px}.swhd .intro{display:none}
+.swpop{grid-area:2/1;container-type:normal;display:flex;gap:4px;align-items:center}.swpop span{position:static;translate:none;width:min(20%,52px)}.swpop span:nth-child(n+6){display:none}.swpop span:nth-child(even){margin-top:-10px}.swme{grid-area:1/2/3/3;min-height:150px}.swhd.swhd.swhd .swme img{width:calc(100% + 14px)}.swme b{bottom:8px;font-size:14px;padding:4px 11px}.swgo{width:50px;height:50px}.swfix{right:12px;bottom:12px;gap:8px}}
+@media(prefers-reduced-motion:no-preference){.swpop span{animation:swpop .6s calc(var(--k)*55ms + .1s) cubic-bezier(.3,1.45,.5,1) backwards}.swpop img{animation:swbob calc(3.4s + var(--k)*.17s) calc(var(--k)*-.6s) ease-in-out infinite alternate}@keyframes swpop{from{opacity:0;transform:translateX(60px) scale(.15) rotate(50deg)}}@keyframes swbob{from{transform:translateY(-4px) rotate(-2deg)}to{transform:translateY(4px) rotate(2deg)}}}
+@media(prefers-reduced-motion:reduce){.swme img,.swgo,.swnow{transition:none!important}}
+@media print{.swfix,.swnow{display:none}}
 @media(max-width:700px){
-.swb{right:12px;bottom:12px;min-height:48px;padding:6px 16px 6px 10px;font-size:16px}.swb svg{width:26px;height:26px}
+.swb{min-height:48px;padding:6px 16px 6px 10px;font-size:16px}.swb svg{width:26px;height:26px}
 .swbox{width:calc(100vw - 20px);height:min(760px,100dvh - 24px)}.swbox .top{padding:10px;gap:8px}.swbox .list{display:block;padding:10px}.swbox li{display:block}
 .swbox .more{margin:-2px 0 12px;padding:14px 14px 16px}.swbox .art{display:none}.swbox h3{display:none}.swbox .act>*{flex:1 1 auto;justify-content:center;padding:8px 14px}}
 @media(prefers-reduced-motion:no-preference){
@@ -111,18 +134,51 @@
     }));
     const pick = Math.max(0, g.tools.findIndex(t => t.name === name)); choose(list.children[pick]); return list.children[pick].querySelector('.pick');
   };
-  const open = (i, current = '') => { here = current; if (!box) build(); const f = show(i, current); if (!box.open) box.showModal(); f.focus({ preventScroll: true }); };
+  // 首頁點某個工具時，name 只用來先選好那一個，不算「目前開著」。
+  const open = (i, name = '', inside = 1) => { here = inside ? name : ''; if (!box) build(); const f = show(i, name); if (!box.open) box.showModal(); f.focus({ preventScroll: true }); };
 
-  if (home) home.append(...GROUPS.map((g, i) => make('button', { type: 'button', className: 'ban', 'aria-haspopup': 'dialog', onclick: () => open(i) },
-    make('span', { className: 'say' }, make('b', { textContent: g.title }), make('span', { className: 'who', textContent: g.tools.map(t => t.name).join('、') }), make('span', { className: 'tap' }, draw(GRID), '選工具')),
-    make('img', { src: at(g.art), alt: '' }))));
+  if (home) home.append(...GROUPS.map((g, i) => {
+    const bits = make('ul', { className: 'bits' }, ...g.tools.map((t, k) => make('li', { style: `--k:${k}` }, make('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => open(i, t.name, 0) }, picture(t), make('b', { textContent: t.name }), t.tip ? make('small', { textContent: t.tip }) : null))));
+    bits.dataset.n = g.tools.length;
+    return make('section', { className: 'ban' },
+      make('div', { className: 'say' }, make('h2', { textContent: g.title }), make('p', { textContent: g.hint || '' }), make('button', { type: 'button', className: 'tap', 'aria-haspopup': 'dialog', 'aria-label': `${g.title}，選工具`, onclick: () => open(i) }, draw(GRID), '選工具')),
+      bits, make('img', { className: 'art', src: at(g.art), alt: '' }));
+  }));
   else {
     // 頁尾留一點空間，按鈕才不會蓋住最下面的連結。
     document.body.style.paddingBottom = '84px';
     const path = location.href.split(/[?#]/)[0].replace(/index\.html$/, '');
     const gi = Math.max(0, GROUPS.findIndex(g => g.tools.some(t => t.links[0].href && at(t.links[0].href) === path)));
-    const cur = GROUPS[gi].tools.find(t => t.links[0].href && at(t.links[0].href) === path)?.name || ' ';
-    document.body.append(make('button', { type: 'button', className: 'swb', 'aria-haspopup': 'dialog', onclick: () => open(gi, cur) }, draw(GRID), '切換工具'));
+    const tool = GROUPS[gi].tools.find(t => t.links[0].href && at(t.links[0].href) === path), cur = tool?.name || ' ';
+    const head = document.querySelector('header'), hero = head?.querySelector('.hero'), backs = [];
+    const back = (cls, ...kids) => { const a = make('a', { className: cls, href: at('./'), title: '回工具書首頁', 'aria-label': '回工具書首頁' }, ...kids); backs.push(a); return a; };
+    const badge = back('swgo off', make('img', { src: at('assets/mark.webp'), alt: '', width: 56, height: 56 })), says = make('b', { textContent: '回首頁' });
+    // 往下捲時浮在左上角，讓人知道現在用的是哪個工具；標題已經有名稱，所以不重複唸給螢幕報讀軟體聽。
+    const name = make('b', { textContent: cur }), now = tool && make('div', { className: 'swnow off', 'aria-hidden': 'true' }, picture(tool), name);
+    if (hero) {
+      // 橫幅：左邊標題、中間跳出其他工具的圖示、右邊人物。點人物回首頁。
+      const h1 = hero.querySelector('h1'), side = make('div', { className: 'swti' }, h1, ...[...hero.querySelectorAll('.intro,.local,.trial')]);
+      if (tool) (h1.querySelector('a') || h1).replaceChildren(picture(tool), tool.name);
+      const spots = [[8, 30, 12, -10], [25, 27, 12, 7], [42, 31, 11, -6], [59, 27, 12, 8], [76, 31, 11, -8], [16, 74, 11, 9], [34, 75, 12, -5], [51, 74, 11, 8], [68, 75, 12, -6], [85, 73, 11, 7], [93, 27, 10, 9]];
+      const bits = ['pdf', 'photo', 'qr', 'card', 'slide', 'ledger', 'idcard', 'sign', 'tune', 'cut', 'ai', 'lock'].map(n => `assets/i-${n}.webp`).filter(f => f !== tool?.image).slice(0, spots.length);
+      hero.replaceChildren(side,
+        make('div', { className: 'swpop', 'aria-hidden': 'true' }, ...bits.map((f, k) => { const [x, y, w, r] = spots[k]; return make('span', { style: `--k:${bits.length - k};--x:${x};--y:${y};--w:${w};--r:${r}` }, make('img', { src: at(f), alt: '' })); })),
+        back('swme', make('img', { src: at('assets/guide.webp'), alt: '', width: 760, height: 904 }), says));
+      head.classList.add('swhd');
+      // 橫幅捲出畫面後，才出現回首頁的徽章和現在的工具。
+      new IntersectionObserver(([e]) => { for (const x of [badge, now]) x?.classList.toggle('off', e.isIntersecting); }).observe(head);
+    } else badge.classList.remove('off');
+    // 已經放進檔案或打過字時改開新分頁，做到一半的內容才不會不見。
+    const keep = e => { const t = e.target; if (!e.isTrusted || t.closest?.('.swbox') || (e.type === 'input' && !t.matches?.('textarea,[contenteditable],input:not([type]),input[type=text],input[type=url],input[type=search],input[type=number]')) || (e.type === 'change' && t.type !== 'file')) return; says.textContent = '另開首頁'; for (const a of backs) { a.target = '_blank'; a.rel = 'noopener'; a.title = '開新分頁回首頁，這頁內容會留著'; a.setAttribute('aria-label', a.title); } for (const k of ['input', 'change', 'drop', 'paste']) removeEventListener(k, keep, true); };
+    for (const k of ['input', 'change', 'drop', 'paste']) addEventListener(k, keep, true);
+    const last = () => {
+      const wide = getComputedStyle(document.querySelector('main') || document.body).maxWidth; if (wide.endsWith('px')) document.body.style.setProperty('--mw', wide);
+      // PDF 工具書打開其中一項功能時，顯示那一項的名稱，例如「合併 PDF」。
+      const sub = document.getElementById('tool'), title = sub?.querySelector('h2'), say = () => { name.textContent = !sub.hidden && title.textContent.trim() || cur; };
+      if (now && title) { const watch = new MutationObserver(say); watch.observe(sub, { attributes: true, attributeFilter: ['hidden'] }); watch.observe(title, { childList: true, characterData: true, subtree: true }); say(); }
+      document.body.append(now || '', make('div', { className: 'swfix' }, badge, make('button', { type: 'button', className: 'swb', 'aria-haspopup': 'dialog', onclick: () => open(gi, cur) }, draw(GRID), '切換工具')));
+    };
+    document.readyState === 'loading' ? addEventListener('DOMContentLoaded', last) : last();
   }
   window.openTools = open;
 }

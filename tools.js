@@ -1,12 +1,14 @@
-/* 畫面在 switcher.js。要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。links 的第一個連結是主要按鈕，download 是下載後的檔名，copy 是按下去會複製的文字。 */
+/* 畫面在 switcher.js。要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。tip 是首頁圖示下面的短說明，可以不寫。links 的第一個連結是主要按鈕，download 是下載後的檔名，copy 是按下去會複製的文字。 */
 const GROUPS = [
   {
     title: '辦公室工具區',
-    art: 'assets/done.webp',
+    art: 'assets/office.webp',
+    hint: '處理 PDF、圖片、簡報和個資，上班常用的都在這裡。',
     tools: [
       {
         name: 'PDF 工具書',
-        image: 'assets/logo.webp',
+        image: 'assets/i-pdf.webp',
+        tip: '合併、轉檔等 26 種功能',
         text: '合併、拆分、壓縮、轉檔、編輯、簽名、馬賽克和加密，共 26 種 PDF 工具。',
         note: '檔案不存在網路空間，只存在自己的電腦裡。身分證、成績單等含有個資的文件，建議下載單機版，拔掉網路線也能使用。',
         links: [
@@ -16,7 +18,8 @@ const GROUPS = [
       },
       {
         name: 'PDF AI 助手',
-        icon: 'M10 8h14l6 6v18H10zM15 19h10M15 24h7M31 5v6M28 8h6',
+        image: 'assets/i-ai.webp',
+        tip: '摘要和翻譯長文件',
         text: '摘要、翻譯長文件，也能自己下指示。',
         note: '需要網路和自己的 API 金鑰，文件的文字會送到你選的 AI 服務。含有個資的文件請不要使用。',
         links: [
@@ -26,7 +29,8 @@ const GROUPS = [
       },
       {
         name: '圖片工具書',
-        image: 'assets/image-tools.svg',
+        image: 'assets/i-photo.webp',
+        tip: '轉檔、壓縮和編輯',
         text: 'HEIC、GIF 等圖片可以轉成 JPG。壓縮圖片可以一次多張，也能指定檔案大小。編輯器有裁切、旋轉、調整尺寸、文字、箭頭、馬賽克和塗黑。',
         note: '檔案不存在網路空間，只存在自己的電腦裡。不用安裝，較舊的 Chrome 和 Edge 也能使用。',
         links: [
@@ -36,7 +40,8 @@ const GROUPS = [
       },
       {
         name: '簡報轉可編輯',
-        image: 'slide-tools/icon.svg',
+        image: 'assets/i-slide.webp',
+        tip: '圖片簡報變成可改字',
         text: '把 NotebookLM 匯出的圖片簡報變成可以改字的 PowerPoint，並去掉右下角看得見的標記。',
         note: '檔案不會上傳。第一次使用要下載約 46 MB。數字、劑量和標點請核對過再用。',
         links: [
@@ -45,7 +50,8 @@ const GROUPS = [
       },
       {
         name: '去個資工具書',
-        image: 'assets/deid.svg',
+        image: 'assets/i-idcard.webp',
+        tip: '個資換成代號，可還原',
         text: '把 Excel、csv、txt、Word 裡的姓名、身分證、病歷號等個資換成代號或假資料，之後可以還原。',
         note: '檔案不會上傳。對照表不可外傳；姓名可能漏抓，存檔後請自己看過。',
         links: [
@@ -55,7 +61,8 @@ const GROUPS = [
       },
       {
         name: 'QR code 產生器',
-        image: 'qr-tools/icon.svg',
+        image: 'assets/i-qr.webp',
+        tip: '可以加 logo、換顏色',
         text: '把網址或文字做成 QR code，可以加 logo、換顏色，也能選圖片大小和 PNG、JPG、WebP、SVG 格式。',
         note: '內容和 logo 不會上傳。做好會自動試讀一次，掃不到會提醒你調整。',
         links: [
@@ -67,12 +74,14 @@ const GROUPS = [
   },
   {
     title: 'ST工具區',
-    art: 'assets/working.webp',
+    art: 'assets/tavern.webp',
+    hint: '整理角色卡、記帳、管理模型，給 SillyTavern 用的工具。',
     lead: '酒館帳本和自訂模型管理要裝進 SillyTavern 才能用。在酒館的「擴充」面板按 Install Extension，貼上安裝網址，再重新整理頁面。',
     tools: [
       {
         name: '酒館角色卡工具書',
-        image: 'assets/working.webp',
+        image: 'assets/i-card.webp',
+        tip: '簡體卡片轉台灣繁體',
         text: '把簡體的 SillyTavern 角色卡和 Preset 轉成台灣繁體中文，世界書、開場白和正則畫面會一起轉換。',
         note: '轉換在自己的瀏覽器裡完成。只有自行設定並使用 AI 校正時，卡片文字才會送到所選的 AI 服務。',
         links: [
@@ -82,7 +91,8 @@ const GROUPS = [
       },
       {
         name: '酒館帳本',
-        icon: 'M10 8h20v24H10zM15 8v24M19 26v-5M23 26v-9M27 26v-7',
+        image: 'assets/i-ledger.webp',
+        tip: '記錄每次生成的花費',
         text: '記錄每次生成用的模型、token 和花費，可以看每日、每週、每月支出，也能匯出 Excel。',
         note: '支援 OpenRouter，這個版本另外加上 Claude 的花費記錄。修改自 ha810505ha 的 Tavern Ledger。',
         links: [
@@ -92,7 +102,8 @@ const GROUPS = [
       },
       {
         name: '自訂模型管理',
-        icon: 'M8 11h24M8 20h14M8 29h14M29 19v12M23 25h12',
+        image: 'assets/i-tune.webp',
+        tip: '把新模型加進選單',
         text: '酒館選單還沒收錄的新模型，輸入模型名稱就能加進下拉選單。',
         note: '支援 Vertex AI、Google AI Studio、Claude、OpenAI 和 Mistral。修改自 Minijinai75 的 st-vertex-extra-models。',
         links: [
