@@ -30,15 +30,14 @@
 .swbox svg,.swb svg{padding:0;border-radius:0;background:none}
 .swbox svg path,.swb svg path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .swbox .x svg,.swbox .jump svg{width:30px;height:30px}
-.swbox .list{position:relative;margin:0;padding:14px;list-style:none;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:repeat(var(--n),auto) 1fr;column-gap:18px}
-.swbox li{display:contents}
-.swbox .row{grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px;border:1px solid var(--l);border-radius:14px;background:#ffffff0d;overflow:hidden;transition:background .2s,border-color .2s}
+.swbox .list{width:min(350px,42%);margin:0;padding:14px 10px 6px 14px;scroll-padding:14px;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ff9dbd88 transparent}
+.swbox .row{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px;border:1px solid var(--l);border-radius:14px;background:#ffffff0d;overflow:hidden;transition:background .2s,border-color .2s}
 .swbox .row:hover{background:#ffffff1a}.swbox .swon .row{border-color:var(--a);background:#c93b6540}
 .swbox .pick{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;min-height:62px;padding:8px 8px 8px 10px;text-align:left;font-weight:700;line-height:1.35}
 .swbox .pick>:first-child{width:44px;height:44px;border-radius:11px;object-fit:contain;padding:2px;background:linear-gradient(140deg,#7b4a94,#b3386a)}.swbox .pick svg{padding:6px;color:#fffaf3}
 .swbox .pick small{display:block;font-weight:400;font-size:14px;color:var(--g)}
 .swbox .jump{width:56px;display:grid;place-items:center;border-left:1px solid var(--l);color:var(--a)}.swbox .jump:hover{background:#c93b65;color:#fff}
-.swbox .more{grid-column:2;grid-row:1/-1;padding:18px 20px 20px;border:1px solid var(--l);border-radius:16px;background:#0f051966;align-self:stretch;display:flex;flex-direction:column}
+.swbox .more{position:absolute;inset:91px 14px 14px calc(min(350px,42%) + 6px);overflow-y:auto;padding:18px 20px 20px;border:1px solid var(--l);border-radius:16px;background:#0f051966;display:flex;flex-direction:column}
 .swbox .more[hidden]{display:none}
 .swbox .art{height:132px;margin-bottom:14px;display:grid;place-items:center start}.swbox .art>*{height:132px;max-width:100%;object-fit:contain}.swbox .art svg{width:112px;height:112px;padding:14px;border-radius:26px;background:linear-gradient(140deg,#7b4a94,#b3386a);color:#fffaf3}
 .swbox h3{margin:0 0 6px;font:900 25px/1.3 Kai,"Noto Serif TC","PMingLiU",serif;color:#fff1d6}
@@ -79,8 +78,8 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
 @media print{.swfix,.swnow{display:none}}
 @media(max-width:700px){
 .swb{min-height:48px;padding:6px 16px 6px 10px;font-size:16px}.swb svg{width:26px;height:26px}
-.swbox{width:calc(100vw - 20px);height:min(760px,100dvh - 24px)}.swbox .top{padding:10px;gap:8px}.swbox .list{display:block;padding:10px}.swbox li{display:block}
-.swbox .more{margin:-2px 0 12px;padding:14px 14px 16px}.swbox .art{display:none}.swbox h3{display:none}.swbox .act>*{flex:1 1 auto;justify-content:center;padding:8px 14px}}
+.swbox{width:calc(100vw - 20px);height:min(760px,100dvh - 24px)}.swbox .top{padding:10px;gap:8px}.swbox .list{width:auto;padding:10px}
+.swbox .more{position:static;overflow:visible;margin:-2px 0 12px;padding:14px 14px 16px}.swbox .art{display:none}.swbox h3{display:none}.swbox .act>*{flex:1 1 auto;justify-content:center;padding:8px 14px}}
 @media(prefers-reduced-motion:no-preference){
 .swbox[open]{animation:swin .36s cubic-bezier(.2,.8,.2,1)}.swbox[open]::backdrop{animation:swf .25s}.swbox.bye{animation:swout .18s ease-in forwards}.swbox.bye::backdrop{animation:swf .18s reverse forwards}
 .swbox .run{animation:swrun 3.6s linear infinite}.swbox[open] .scan{animation:swscan .75s .12s ease-out}
@@ -178,7 +177,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
   const choose = (li, open = true) => { for (const x of list.children) { const on = x === li && open; x.classList.toggle('swon', on); x.querySelector('.pick').setAttribute('aria-expanded', on); x.querySelector('.more').hidden = !on; } };
   const show = (i, name) => {
     const g = GROUPS[i]; seg.dataset.i = i; [...seg.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
-    list.style.setProperty('--n', g.tools.length); list.scrollTop = 0;
+    list.scrollTop = 0;
     list.replaceChildren(...g.tools.map((t, k) => {
       const now = t.name === here, first = t.links[0], id = `sw${i}-${k}`;
       const li = make('li', {},
@@ -195,7 +194,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     const pick = Math.max(0, g.tools.findIndex(t => t.name === name)); choose(list.children[pick]); return list.children[pick].querySelector('.pick');
   };
   // 首頁點某個工具時，name 只用來先選好那一個，不算「目前開著」。
-  const open = (i, name = '', inside = 1) => { here = inside ? name : ''; if (!box) build(); const f = show(i, name); if (!box.open) box.showModal(); f.focus({ preventScroll: true }); };
+  const open = (i, name = '', inside = 1) => { here = inside ? name : ''; if (!box) build(); const f = show(i, name); if (!box.open) box.showModal(); f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'nearest' }); };
 
   // 首頁兩個工具區的樣式和按鈕放在同一個檔案，瀏覽器暫存了舊的首頁也不會跑版。
   if (home) document.head.append(make('style', { textContent: `

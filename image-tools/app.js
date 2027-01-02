@@ -1086,7 +1086,7 @@
       if (b) f.style.cssText = `left:${b.x / cap.w * 100}%;top:${b.y / cap.h * 100}%;width:${b.w / cap.w * 100}%;height:${b.h / cap.h * 100}%`;
     }
     function picker() {
-      const me = cap, pad = el("div", { className: "pick" }, me.view, el("div", { id: "frame", hidden: true })), at = (e) => {
+      const me = cap, pad = el("div", { className: "shotbox" }, me.view, el("div", { id: "frame", hidden: true })), at = (e) => {
         const r = pad.getBoundingClientRect();
         return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * me.w, Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * me.h];
       };
