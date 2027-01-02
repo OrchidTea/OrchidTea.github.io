@@ -40,8 +40,8 @@
 .swbox .more{position:absolute;inset:91px 14px 14px calc(min(350px,42%) + 6px);overflow-y:auto;padding:18px 20px 20px;border:1px solid var(--l);border-radius:16px;background:#0f051966;display:flex;flex-direction:column}
 .swbox .more[hidden]{display:none}
 .swbox .art{height:132px;margin-bottom:14px;display:grid;place-items:center start}.swbox .art>*{height:132px;max-width:100%;object-fit:contain}.swbox .art svg{width:112px;height:112px;padding:14px;border-radius:26px;background:linear-gradient(140deg,#7b4a94,#b3386a);color:#fffaf3}
-.swbox h3{margin:0 0 6px;font:900 25px/1.3 Kai,"Noto Serif TC","PMingLiU",serif;color:#fff1d6}
-.swbox.in h3{font-family:inherit;font-weight:700}.swbox p{margin:0 0 10px}.swbox .note{font-size:15px;color:var(--s)}
+.swbox h3{margin:0 0 6px;font:700 25px/1.3 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#fff1d6}
+.swbox p{margin:0 0 10px}.swbox .note{font-size:15px;color:var(--s)}
 .swbox .addr{display:block;margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1px dashed #ffffff55;font:14px/1.5 Consolas,"SF Mono",monospace;overflow-wrap:anywhere;user-select:all}
 .swbox .act{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:8px}
 .swbox .act>*{min-height:48px;display:inline-flex;align-items:center;padding:8px 20px;border:1.5px solid var(--a);border-radius:26px;font-size:16px;font-weight:700;text-decoration:none;color:var(--a)}
@@ -157,7 +157,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
   const build = () => {
     seg = make('div', { className: 'swseg', role: 'group', 'aria-label': '切換工具區' }, ...GROUPS.map((g, i) => make('button', { type: 'button', textContent: g.title, onclick: () => show(i) })));
     list = make('ul', { className: 'list' });
-    box = make('dialog', { className: home ? 'swbox' : 'swbox in', 'aria-label': '切換工具' }, make('i', { className: 'scan' }), make('i', { className: 'run' }), make('div', { className: 'top' }, seg, make('button', { type: 'button', className: 'x', 'aria-label': '關閉', onclick: () => shut() }, draw(SHUT))), list);
+    box = make('dialog', { className: 'swbox', 'aria-label': '切換工具' }, make('i', { className: 'scan' }), make('i', { className: 'run' }), make('div', { className: 'top' }, seg, make('button', { type: 'button', className: 'x', 'aria-label': '關閉', onclick: () => shut() }, draw(SHUT))), list);
     box.addEventListener('cancel', e => { e.preventDefault(); shut(); });
     // 只有按下和放開都在視窗外面才關閉，避免選字時誤關。
     let out = false;
@@ -207,11 +207,11 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
 .bits :is(a,button){width:100%;height:100%;padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #ffffff2e;border-radius:20px;background:#1b0b2b6b;line-height:1.35;transition:background .2s,border-color .2s}
 .bits img,.bits svg{width:clamp(70px,6.5vw,118px);aspect-ratio:1;margin-bottom:6px;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.bits[data-n="3"] img{width:clamp(96px,10.5vw,190px)}.bits svg path{fill:none;stroke:#f0cf95;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .bits b{text-wrap:balance}.bits small{font-size:14px;color:#f0d9e6}
-.ban::before{content:"";position:absolute;right:5%;top:-16%;width:36%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 38%,#ffe9c43d,#ffc9a81f 60%,#ffc9a812);box-shadow:0 0 90px #ffd9a833;pointer-events:none}.say,.bits{position:relative}.art{grid-column:2;grid-row:1/3;align-self:end;justify-self:center;display:block;position:relative;width:97%;margin-top:14px;filter:drop-shadow(0 0 22px #12051f66)}
+.ban::before{content:"";position:absolute;right:5%;top:-16%;width:36%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 38%,#ffe9c43d,#ffc9a81f 60%,#ffc9a812);box-shadow:0 0 90px #ffd9a833;pointer-events:none}.say,.bits{position:relative}.ban>.art{grid-column:2;grid-row:1/3;align-self:end;justify-self:center;display:block;position:relative;width:97%;margin-top:14px;filter:drop-shadow(0 0 22px #12051f66)}
 .ban :focus-visible{outline-color:#ffd9a8}
 @media(hover:hover){.bits :is(a,button):hover{background:#1b0b2bb3;border-color:#f0c9a0}.bits :is(a,button):hover img{transform:scale(1.1) rotate(-4deg)}.tap:hover{background:#1b0b2b}}
 @media(prefers-reduced-motion:reduce){.bits *{transition:none}}
-@media(max-width:1000px){.say{grid-template-columns:minmax(0,1fr)}.bits small{display:none}.tap{grid-column:1;grid-row:3;justify-self:start;margin-top:8px}.ban{grid-template:auto auto/minmax(0,1fr) 50%}.say{align-self:center;padding:14px 0 12px clamp(16px,3vw,28px)}.say p{text-wrap:balance}.art{grid-row:1;width:100%;max-width:400px;margin:12px 0 0}.ban::before{top:-40%}.bits,.bits[data-n]{grid-column:1/3;padding:12px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto;background:#1b0b2b80;border-top:2px solid #d9b878}.bits :is(a,button){justify-content:start}}
+@media(max-width:1000px){.say{grid-template-columns:minmax(0,1fr)}.bits small{display:none}.tap{grid-column:1;grid-row:3;justify-self:start;margin-top:8px}.ban{grid-template:auto auto/minmax(0,1fr) 50%}.say{align-self:center;padding:14px 0 12px clamp(16px,3vw,28px)}.say p{text-wrap:balance}.ban>.art{grid-row:1;width:100%;max-width:400px;margin:12px 0 0}.ban::before{top:-40%}.bits,.bits[data-n]{grid-column:1/3;padding:12px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto;background:#1b0b2b80;border-top:2px solid #d9b878}.bits :is(a,button){justify-content:start}}
 @media(min-width:761px) and (max-width:1000px){.bits[data-n="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}.bits[data-n="7"]{grid-template-columns:repeat(7,minmax(0,1fr))}.bits[data-n="8"]{grid-template-columns:repeat(4,minmax(0,1fr))}.bits[data-n="3"] img{width:110px}}
 @media(max-width:760px){.say h2{font-size:clamp(25px,7.4vw,34px)}.say p{font-size:15px}.bits :is(a,button){padding:8px 4px 10px;border-radius:16px}.bits img,.bits svg,.bits[data-n="3"] img{width:min(72px,100%)}.bits b{font-size:15px}}` }));
   if (home) home.append(...GROUPS.map((g, i) => {
