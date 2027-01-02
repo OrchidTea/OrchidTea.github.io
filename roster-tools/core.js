@@ -109,7 +109,9 @@
   // 全形轉半形、英文轉大寫、拿掉所有空白和看不見的字
   const norm = s => s.normalize('NFKC').replace(/[\s\u200b-\u200f\u2060\ufeff\u00ad]+/g, '').toUpperCase();
   const KIND = [['staff', /員(工)?(編|代)|工號|職(工)?編|職號|人員(編號|代號)|STAFFID|EMP/], ['chart', /病歷/], ['idno', /身[分份]證|證號|居留/], ['id', /學號|卡號|帳號|會員|編號|代號|^ID$|^NO\.?$/]];
-  const kindOf = h => (KIND.find(k => k[1].test(norm(h))) || [''])[0], isName = h => /姓名|名字|^(人員|員工|同仁|病患|病人|學員)(名稱)?$|^NAME$/.test(norm(h)) && !/單位|部門|課程|醫師|講師|講者|主管|承辦|填表|聯絡|緊急/.test(norm(h));
+  const kindOf = h => (KIND.find(k => k[1].test(norm(h)) && !(k[0] === 'id' && /疫苗|批|課程|單位|院所|機構|部門|科別|項目/.test(norm(h)))) || [''])[0], isName = h => /姓名|名字|^(人員|員工|同仁|病患|病人|學員)(名稱)?$|^NAME$/.test(norm(h)) && !/單位|部門|課程|醫師|講師|講者|主管|承辦|填表|聯絡|緊急/.test(norm(h));
+  const IDNO = /^[A-Z][A-D1289]\d{8}$/, AREA = 'ABCDEFGHJKLMNPQRSTUVXYWZIO'; // 身分證字號、居留證號，最後一碼是檢查碼
+  const valid = i => { if (!IDNO.test(i)) return false; const a = AREA.indexOf(i[0]) + 10, b = i[1] > '9' ? (AREA.indexOf(i[1]) + 10) % 10 : +i[1], d = [b, ...[...i.slice(2)].map(Number)]; return (Math.floor(a / 10) + a % 10 * 9 + d.reduce((t, x, k) => t + x * (k < 8 ? 8 - k : 1), 0)) % 10 === 0; };
   function headRow(rows) { // 傳回標題在第幾筆（從 0 起），沒有標題傳回 -1
     const top = rows.slice(0, 20).map(r => r.cells.map(T).filter(x => x.trim())), known = x => x.length < 14 && (isName(x) || !!kindOf(x));
     const i = top.findIndex(t => t.length > 1 && (t.filter(known).length > 1 || t.some(x => known(x) && isName(x))));
@@ -125,17 +127,43 @@
     }
     return out;
   }
+  const NO = /^(序號|項次|NO\.?|#)?$/;
   const serial = (body, c) => { let ok = 0, n = 0; for (const r of body.slice(0, 50)) { const v = +T(r.cells[c]); if (!r.cells[c]) continue; n++; if (v === n || v === n - 1) ok++; } return n > 1 && ok >= n * .9; };
   function guess(rows, head, cols) { // 猜哪一欄是編號、哪一欄是姓名；猜不出來就是 -1
-    const body = rows.slice(head + 1); let id = -1, kind = '', name = cols.find(x => x.raw && isName(x.raw))?.c ?? -1;
-    for (const [k] of KIND) { const x = cols.find(x => x.raw && kindOf(x.raw) === k && !(k === 'id' && serial(body, x.c))); if (x) { id = x.c; kind = k; break; } }
+    const body = rows.slice(head + 1), ids = {}; let id = -1, kind = '', name = cols.find(x => x.raw && isName(x.raw))?.c ?? -1;
+    for (const x of cols) { // 標題寫「ID」、內容卻是身分證字號的，看內容
+      const v = body.slice(0, 200).map(r => norm(T(r.cells[x.c]))).filter(Boolean), k = v.length && v.filter(t => IDNO.test(t)).length > v.length * .6 ? 'idno' : x.raw ? kindOf(x.raw) : '';
+      if (k && ids[k] === undefined && !(k === 'id' && serial(body, x.c))) ids[k] = x.c;
+    }
+    for (const [k] of KIND) if (ids[k] !== undefined) { id = ids[k]; kind = k; break; }
     if (head < 0 || name < 0 && id < 0) { // 沒有標題就看內容
       const some = body.slice(0, 200), rate = (c, rx) => { const v = some.map(r => T(r.cells[c]).trim()).filter(Boolean); return v.length ? v.filter(x => rx.test(x)).length / v.length : 0; };
       if (name < 0) name = cols.find(x => x.c !== id && rate(x.c, /^[\u3400-\u9fff\uf900-\ufaff]\s*[\u3400-\u9fff\uf900-\ufaff]{1,3}\s*$/u) > .7)?.c ?? -1;
       if (id < 0) id = cols.find(x => x.c !== name && rate(x.c, /^[A-Za-z]{0,2}\d{4,10}$/) > .8 && !serial(body, x.c))?.c ?? -1;
     }
-    return { id, name, kind };
+    return { id, name, kind, ids };
   }
+  const common = (a, b) => KIND.map(k => k[0]).find(k => a.ids[k] !== undefined && b.ids[k] !== undefined); // 兩份都有的同一種編號
+  // 第二份裡有哪些欄適合帶回第一份：編號、姓名、流水號，還有第一份已經有的欄都先不帶
+  function carry(rows, head, cols, l, a) {
+    const body = rows.slice(head + 1), no = new Set([l.id, l.name]), has = new Set((a?.cols || []).map(x => norm(x.raw)).filter(Boolean));
+    return cols.filter(x => !no.has(x.c) && !has.has(norm(x.raw)) && !(NO.test(norm(x.raw)) && serial(body, x.c))).map(x => x.c);
+  }
+  // 日期：Excel 日期、115/10/01、1151001、2026-10-01、20261001、115年10月1日 都看得懂，傳回可以比先後的數字
+  function day(c) {
+    if (c && typeof c === 'object' && /^(d|dt|r|rt)$/.test(c.k)) return c.v;
+    const t = norm(T(c)).replace(/^民國/, ''), m = /^(\d{2,4})[\/.年-](\d{1,2})[\/.月-](\d{1,2})(?!\d)/.exec(t) || /^(\d{3}|\d{4})(\d{2})(\d{2})(?:\d{4}|\d{6})?$/.exec(t); if (!m) return NaN;
+    const y = +m[1] < 1000 ? +m[1] + 1911 : +m[1], d = new Date(Date.UTC(y, m[2] - 1, +m[3])); return y > 1900 && y < 2200 && d.getUTCMonth() === m[2] - 1 ? d / 864e5 + 25569 : NaN;
+  }
+  function dateCol(rows, head, cols) { // 哪一欄是施打、簽到這一類的日期
+    const body = rows.slice(head + 1, head + 201), ok = cols.filter(x => !/生日|出生/.test(x.raw) && (v => v.length && v.filter(c => day(c) > 0).length > v.length * .7)(body.map(r => r.cells[x.c]).filter(c => T(c).trim())));
+    return (ok.find(x => /施打|接種|簽到|上課|完成|就診/.test(x.raw)) || ok.find(x => /日期|時間|日$/.test(x.raw)) || ok[0])?.c ?? -1;
+  }
+
+  // 要分成不同欄的是哪一欄，例如「疫苗」。least 是最少要有幾種內容
+  const kinds = (body, c) => { const m = new Map(); for (const r of body) { const t = T(r.cells[c]).trim(), k = norm(t); if (k && !m.has(k)) m.set(k, t); if (m.size > 12) break; } return [...m.values()]; };
+  const splits = (body, cols, l) => cols.filter(x => x.c !== l.id && x.c !== l.name && x.c !== l.date).map(x => ({ c: x.c, h: x.h, v: kinds(body, x.c) })).filter(x => x.v.length && x.v.length < 13);
+  const splitCol = (list, least) => { const ok = list.filter(x => x.v.length >= least && !/批|日期|時間|單位|院所|機構|劑次|第.劑|地點|人員|醫師|備註/.test(x.h)); return (ok.find(x => /疫苗|苗別/.test(x.h)) || ok.find(x => /課程|項目|品項|種類|類別/.test(x.h)))?.c ?? -1; };
 
   /* ───── 比對 ───── */
   const ALIKE = '祿禄|臺台|峯峰|裏裡|爲為|衞衛|啓啟|羣群|着著|敍敘|煙菸|温溫|眞真|黄黃|吴呉吳|勲勳|鈎鉤|綉繡|强強|晋晉|彦彥|顔顏|産產|満滿|静靜|净淨|青靑|瑶瑤|遥遙|揺搖|鋭銳|悦悅|税稅|説說|脱脫|虚虛|郎郞|朗朖|凉涼|恒恆|姉姊|秘祕|寳寶宝|竜龍|戸户戶|册冊|别別|毎每|教敎|栢柏|碁棋|寧甯寗|线線綫|鉄鐵鐡|麪麵|哲喆|坤堃|竪豎|杰傑|于於|游遊|周週|鐘鍾|范範|余餘|升昇陞|布佈|佑祐|徳德|恵惠|栄榮|鳯鳳|綠緑|録錄|尙尚|吉𠮷|高髙|崎﨑|濱濵浜|榆楡|珮佩|歡懽|韵韻|俊儁|糸絲|志誌|俞兪|晃晄|晶皛|昭炤|珍珎|淵渊|壽寿|關関|廣広|國国|學学|萬万|劉刘|陳陈|張张|許许|鄭郑|謝谢|蔣蒋|賴赖|蕭萧肖|葉叶|蘇苏|呂吕|楊杨|趙赵|馮冯|鄧邓|盧卢|羅罗|簡简|鍾钟|莊庄|嚴严|齊齐|麗丽|華华|傑杰|偉伟|軍军|鳳凤|蘭兰|雲云';
@@ -166,10 +194,42 @@
 
   function dupes(list, P, which) { // 同一份名單裡的重複
     const out = [], plain = list.id < 0;
-    for (const p of P) if (p.rows.length > 1) out.push({ which, why: p.i ? p.all.size > 1 ? '編號重複，姓名不一樣' : '編號重複' : '姓名重複', rows: p.rows });
+    const skip = new Set((list.cols || []).filter(x => x.raw && NO.test(norm(x.raw))).map(x => x.c)); // 流水號不同不算內容不同
+    for (const p of P) if (p.rows.length > 1) { const nm = [...p.all], odd = p.i && nm.some((x, k) => nm.slice(k + 1).some(y => !maybe(x, y))), more = which === 2 && p.i && !odd && new Set(p.rows.map(r => r.cells.filter((_, c) => !skip.has(c)).map(T).map(norm).join('\u0001'))).size > 1; out.push({ which, why: more ? '同一人有很多筆' : odd ? '編號重複，姓名不一樣' : p.i ? '編號重複' : '姓名重複', rows: p.rows, more }); }
     if (list.split || !plain) for (const g of index(P, p => p.n).values()) if (g.length > 1) out.push({ which, why: broken(g[0].n) ? '姓名有亂碼，不一定是同一人' : plain ? '姓名重複，其他欄不一樣' : '同名，編號不一樣', rows: g.flatMap(p => p.rows), twin: !plain });
     return out;
   }
+  // 把一份或很多份紀錄疊成一份：第 0 格是編號、第 1 格是姓名、第 2 格是哪一份，後面是各份的欄位，同樣標題的放同一欄。
+  // lists：[{ cols, rows, id, name, kind, date, take, split, label, no }]；split 是要分成不同欄的那一欄，-1 表示不分
+  function stack(A, lists) {
+    const many = lists.length > 1, flat = A.id < 0 || lists.every(l => l.id < 0), cols = many ? [{ c: 2, h: '哪一份', raw: '' }] : [], at = new Map(), groups = new Map(), rows = []; let n = 3;
+    const to = lists.map(l => { const mine = new Set(); return new Map(l.cols.map(x => {
+      const id = x.c === l.id, name = x.c === l.name, k = id ? '\u0001' + l.kind : name ? '\u0002' : norm(x.h); let y = at.get(k);
+      if (!y || mine.has(y)) { y = { ...x, c: n++, text: id || name }; if (!at.has(k)) at.set(k, y); cols.push(y); } mine.add(y); return [x.c, y.c];
+    })); });
+    // 每一份的編號都換成完整名單用的那一種：編號種類不同就查完整名單，只差開頭的 0 又同名就算一樣，沒有編號就用姓名查
+    const aid = r => T(r.cells[A.id]).trim(), an = r => A.name < 0 ? '' : loose(norm(T(r.cells[A.name])));
+    const book = (c, strip) => { const m = new Map(); for (const r of A.rows) { const i = norm(T(r.cells[c])), k = strip ? zero(i) : i; if (!i || !aid(r)) continue; const x = m.get(k) || m.set(k, new Map()).get(k); x.set(norm(aid(r)), r); } return m; }, only = x => x && x.size === 1 ? [...x.values()][0] : null;
+    lists.forEach((l, s) => {
+      const c = flat || l.id < 0 ? -1 : l.kind && A.kind && l.kind !== A.kind && A.ids?.[l.kind] !== undefined ? A.ids[l.kind] : A.id, full = c >= 0 && book(c), short = c >= 0 && book(c, true), byName = !flat && l.id < 0 && l.name >= 0 && A.name >= 0 && book(A.name);
+      for (const r of l.rows) {
+        const name = l.name < 0 ? '' : T(r.cells[l.name]).trim(), N = norm(name); let id = l.id < 0 ? '' : T(r.cells[l.id]).trim(), z = false; const i = norm(id);
+        if (c >= 0 && i) { const x = only(full.get(i)); if (x) id = aid(x); else if (!full.has(i)) { const y = only(short.get(zero(i))); if (y && N && an(y) === loose(N)) { id = aid(y); z = true; } } }
+        else if (byName && N && !broken(N)) { const x = only(byName.get(N)); if (x) id = aid(x); }
+        const cells = Array(n).fill(''); cells[0] = id; cells[1] = name; cells[2] = l.label; for (const [f, t] of to[s]) if (r.cells[f] !== undefined) cells[t] = r.cells[f];
+        const g = l.split >= 0 ? T(r.cells[l.split]).trim() || '沒寫' + l.cols.find(x => x.c === l.split).h : many ? l.label : '', k = norm(g);
+        let G = groups.get(k); if (!G) groups.set(k, G = { label: g, cs: new Set(), from: new Set() });
+        if (!G.from.has(s)) { G.from.add(s); for (const x of l.cols) if (l.take.includes(x.c) && x.c !== l.split) G.cs.add(to[s].get(x.c)); }
+        rows.push({ no: r.no, cells, s, g: k, d: l.date >= 0 ? day(r.cells[l.date]) : NaN, z });
+      }
+    });
+    return { cols, rows, id: flat ? -1 : 0, name: lists.some(l => l.name >= 0) ? 1 : -1, groups: [...groups].map(([k, G]) => ({ k, label: G.label, cols: cols.filter(x => G.cs.has(x.c)) })), lists };
+  }
+  // 接到完整名單後面的每一欄叫什麼：預設「流感疫苗：施打日期」，B.names（Map）裡有自己取的就用自己取的
+  const titles = (A, B) => {
+    const has = new Set(A.cols.map(x => x.h)), parted = B.groups.some(g => g.label), one = (key, of, h) => ({ key, of, h: B.names?.get(key) || h });
+    return B.groups.map(g => ({ k: g.k, label: g.label, yes: one(g.k + '\u0001', '有沒有', parted ? g.label : '有沒有紀錄'), cols: g.cols.map(x => one(g.k + '\u0001' + norm(x.h), x.h, (parted ? g.label + '：' : has.has(x.h) ? '紀錄：' : '') + x.h)) }));
+  };
   // a、b：{ rows, id, name }，id 和 name 是欄的位置，-1 表示沒有。b 可以是 null（只找重複）。
   function compare(a, b) {
     a = { ...a, split: a.id < 0 }; const A = people(a, 'a'), res = { mode: b && a.id >= 0 && b.id >= 0 ? 'id' : 'name', P: A.all, Q: [], blankA: A.blank, blankB: [], ask: [], hit: new Map(), dup: dupes(a, A.all, 1) };
@@ -184,7 +244,8 @@
     const hit = (p, q, how) => { res.hit.set(p, { q, how }); taken.add(q); }, left = [], asked = (p, why, to) => res.ask.push({ p, why, to });
     if (res.mode === 'id') {
       const qi = index(Q, q => q.i);
-      for (const p of P) { const q = p.i && qi.get(p.i)?.[0]; if (!q) left.push(p); else if (!p.n || !q.n || [...p.all].some(n => q.all.has(n))) hit(p, q, ''); else if ([...p.all].some(x => [...q.all].some(y => maybe(x, y)))) hit(p, q, 'bad'); else { taken.add(q); asked(p, 'names', [q]); } }
+      for (const p of P) { const q = p.i && qi.get(p.i)?.[0]; if (!q) left.push(p); else if (!p.n || !q.n || [...p.all].some(n => q.all.has(n))) hit(p, q, q.rows.some(r => r.z) ? 'zero' : ''); else if ([...p.all].some(x => [...q.all].some(y => maybe(x, y)))) hit(p, q, 'bad');
+        else if (valid(p.i) && [...p.all].some(x => [...q.all].some(y => [...x].some(c => HAN.test(c) && y.includes(c))))) hit(p, q, 'part'); else { taken.add(q); asked(p, 'names', [q]); } }
       const free = Q.filter(q => !taken.has(q)), qz = index(free, q => q.i && zero(q.i)), ql = index(free, q => q.l), pz = index(left, p => p.i && zero(p.i)), rest = [], near = new Set(), last = [];
       for (const p of left) { const z = p.i && qz.get(zero(p.i)); if (!z) rest.push(p); else if (z.length === 1 && pz.get(zero(p.i)).length === 1 && p.n && z[0].all.has(p.l)) hit(p, z[0], 'zero'); else { z.forEach(q => taken.add(q)); asked(p, 'zero', z); } }
       for (const p of rest) { const l = p.l && ql.get(p.l)?.filter(q => !taken.has(q)); if (l?.length) { l.forEach(q => near.add(q)); asked(p, 'ids', l); } else last.push(p); }
@@ -226,25 +287,55 @@
   }
   const line = (r, cols) => cols.map(x => { const c = r.cells[x.c]; return c === undefined ? '' : x.text ? T(c) : c; });
   const merged = (rows, cols) => rows.length === 1 ? line(rows[0], cols) : cols.map(x => { const u = new Map(); for (const r of rows) { const c = r.cells[x.c]; if (T(c).trim()) u.set(T(c).trim(), c); } return u.size === 1 && !x.text ? [...u.values()][0] : [...u.keys()].join('、'); });
-  // A、B：{ cols, id, name, file, sheet, rows }；編號和姓名欄一律存成文字
-  function report(res, now, A, B) {
-    const ca = A.cols.map(x => ({ ...x, text: x.c === A.id || x.c === A.name })), cb = B ? B.cols.map(x => ({ ...x, text: x.c === B.id || x.c === B.name })) : [], ha = ca.map(x => x.h), hb = cb.map(x => '第二份：' + x.h), out = [];
-    const dup = which => { const c = which === 1 ? ca : cb, g = res.dup.filter(d => d.which === which); let k = 0; if (g.length) out.push({ name: B ? `第${which === 1 ? '一' : '二'}份重複` : '資料重複', head: true, rows: [['組別', '原因', '原檔第幾列', ...c.map(x => x.h)], ...g.flatMap(d => { k++; return d.rows.map(r => [String(k), d.why, String(r.no), ...line(r, c)]); })] }); };
+  const HOW = { zero: '編號只差開頭的 0，姓名一樣', said: '你確認是同一人', bad: '編號一樣，姓名有亂碼', part: '身分證字號一樣，姓名有字不同' };
+  // 合併名單：完整名單每一列照原本的順序，後面接上紀錄。有分項目時，一個項目一組欄位；同一項很多筆就往右排，last 表示只留日期最新的一筆
+  function join(res, now, A, B, last, limit = Infinity, want) {
+    const ca = A.cols.map(x => ({ ...x, text: x.c === A.id || x.c === A.name })), of = new Map(), why = new Map(now.ask.map(x => [x.p, x.why])), gs = B.groups.map(g => ({ ...g, most: 0, got: 0 })), at = new Map(gs.map(g => [g.k, g])), parted = gs.some(g => g.label);
+    for (const p of res.P) for (const r of p.rows) of.set(r, p);
+    const may = new Map(now.ask.map(x => [x.p, new Set(x.to.flatMap(q => q.rows.map(r => r.g)))])), unsure = new Map(); // 只有待確認的那幾項寫「要確認」
+    for (const s of may.values()) for (const k of s) unsure.set(k, (unsure.get(k) || 0) + 1);
+    const lost = new Map(); for (const q of now.only) if (q.l && !broken(q.n)) lost.set(q.l, q);
+    const recs = new Map();
+    for (const { q } of now.hit.values()) {
+      if (recs.has(q)) { for (const k of recs.get(q).keys()) at.get(k).got++; continue; }
+      const m = new Map(); for (const r of q.rows) m.has(r.g) ? m.get(r.g).push(r) : m.set(r.g, [r]); recs.set(q, m);
+      for (const [k, rs] of m) {
+        const g = at.get(k), u = new Map(); for (const r of rs) { const v = line(r, g.cols), t = v.map(T).map(norm).join('\u0001'); if (!u.has(t)) u.set(t, { v, d: r.d || 0, n: u.size }); }
+        let l = [...u.values()].sort((x, y) => x.d - y.d || x.n - y.n); if (last && rs.some(r => r.d > 0)) l = l.slice(-1); m.set(k, l.map(x => x.v)); g.got++; if (l.length > g.most) g.most = l.length;
+      }
+    }
+    for (const g of gs) g.most = g.cols.length ? Math.max(1, g.most) : 0;
+    const nth = (g, k) => g.most > 1 ? `（第 ${k + 1} 筆）` : '', ts = titles(A, B), head = [...ca.map(x => x.h), ...(parted ? [] : [ts[0]?.yes.h || '有沒有紀錄']), ...gs.flatMap((g, i) => [...(parted ? [ts[i].yes.h] : []), ...Array.from({ length: g.most }, (_, k) => ts[i].cols.map(x => x.h + nth(g, k))).flat()]), '比對說明'];
+    const rows = []; for (const r of A.rows) {
+      if (rows.length >= limit) break; const p = of.get(r); if (want && !want(p, r)) continue;
+      const h = p && now.hit.get(p), m = h && recs.get(h.q), is = (yes, k) => !p ? '沒有比對' : yes ? '有' : (parted ? may.get(p)?.has(k) : now.wait.has(p)) ? '要確認' : '沒有';
+      const note = !p ? '沒有編號也沒有姓名，沒有比對' : h ? (HOW[h.how] || '') + (/part|bad|said/.test(h.how) && h.q.name && h.q.n !== p.n ? `（紀錄寫「${h.q.name}」）` : '') : WHY[why.get(p)] || '', same = h && lost.has(p.l) ? '紀錄裡還有同名的人，編號對不上，請看「只有紀錄裡有」' : '';
+      rows.push([...line(r, ca), ...(parted ? [] : [is(h)]), ...gs.flatMap(g => { const v = (m?.get(g.k) || []).flat(); while (v.length < g.most * g.cols.length) v.push(''); return parted ? [is(m?.has(g.k), g.k), ...v] : v; }), [note, same].filter(Boolean).join('；')]);
+    }
+    return { head, rows, count: parted ? gs.map(g => ({ label: g.label, got: g.got, no: res.P.length - (unsure.get(g.k) || 0) - g.got })) : [] };
+  }
+  // 只有紀錄裡有的人：姓名如果和完整名單的人一樣，提醒一下，可能是編號打錯
+  const near = (res, only) => { const m = index(res.P, p => p.l); return only.flatMap(q => { const p = !broken(q.n) && q.l && m.get(q.l)?.[0]; return q.rows.map(r => [r, p ? `完整名單也有「${p.name}」，編號對不上` : '']); }); };
+  // A、B：{ cols, id, name, file, sheet, rows }，B 是 stack 疊好的；編號和姓名欄一律存成文字
+  function report(res, now, A, B, last) {
+    const ca = A.cols.map(x => ({ ...x, text: x.c === A.id || x.c === A.name })), cb = B ? B.cols : [], ha = ca.map(x => x.h), hb = cb.map(x => '紀錄：' + x.h), out = []; let count = [];
+    const dup = which => { const c = which === 1 ? ca : cb, g = res.dup.filter(d => d.which === which && !d.more); let k = 0; if (g.length) out.push({ name: B ? `${which === 1 ? '完整名單' : '紀錄'}重複` : '資料重複', head: true, rows: [['組別', '原因', '原檔第幾列', ...c.map(x => x.h)], ...g.flatMap(d => { k++; return d.rows.map(r => [String(k), d.why, String(r.no), ...line(r, c)]); })] }); };
     if (B) {
-      const of = new Map(); for (const p of res.P) for (const r of p.rows) of.set(r, p); const why = new Map(now.ask.map(x => [x.p, x.why]));
-      const HOW = { zero: '編號只差開頭的 0，姓名一樣', said: '你確認是同一人', bad: '編號一樣，姓名有亂碼' };
-      out.push({ name: '比對總表', head: true, rows: [['比對結果', '比對說明', ...ha, ...hb], ...A.rows.map(r => { const p = of.get(r), h = p && now.hit.get(p); return [!p ? '沒有比對' : h ? '兩份都有' : now.wait.has(p) ? '要確認' : '第二份沒有', !p ? '沒有編號也沒有姓名' : h ? HOW[h.how] || '' : WHY[why.get(p)] || '', ...line(r, ca), ...(h ? merged(h.q.rows, cb) : [])]; })] });
-      out.push({ name: '第二份沒有', head: true, rows: [ha, ...now.miss.map(p => line(p.rows[0], ca))] });
-      out.push({ name: '只有第二份有', head: true, rows: [cb.map(x => x.h), ...now.only.map(q => merged(q.rows, cb))] });
+      const all = join(res, now, A, B, last); count = all.count; out.push({ name: '合併名單', head: true, rows: [all.head, ...all.rows] });
+      out.push({ name: '沒有紀錄', head: true, rows: [ha, ...now.miss.map(p => line(p.rows[0], ca))] });
+      out.push({ name: '只有紀錄裡有', head: true, rows: [[...cb.map(x => x.h), '比對說明'], ...near(res, now.only).map(([r, t]) => [...line(r, cb), t])] });
       if (now.ask.length) out.push({ name: '要確認', head: true, rows: [['原因', ...ha, ...hb], ...now.ask.flatMap(x => x.to.map(q => [WHY[x.why], ...line(x.p.rows[0], ca), ...merged(q.rows, cb)]))] });
     }
     dup(1); if (B) dup(2);
     const src = L => L.file + (L.sheet ? `（工作表：${L.sheet}）` : ''), h = (L, c) => c < 0 ? '沒有選' : L.cols.find(x => x.c === c)?.h || '', n = v => ({ t: String(v), v, k: 'n' });
-    const note = [['第一份名單', src(A)], ['編號欄', h(A, A.id)], ['姓名欄', h(A, A.name)]];
-    if (B) note.push(['第二份名單', src(B)], ['編號欄', h(B, B.id)], ['姓名欄', h(B, B.name)], ...(B.only ? [['第二份只算', B.only]] : []), ['比對方式', res.mode === 'id' ? '用編號比對，姓名用來核對' : '用姓名比對'], [], ['第一份人數', n(res.P.length)], ['兩份都有', n(now.hit.size)], ['第二份沒有', n(now.miss.length)], ['要確認', n(now.ask.length)], ['只有第二份有', n(now.only.length)]);
-    note.push(['重複的組數', n(res.dup.filter(d => !d.twin).length)], ['同名但編號不一樣的組數', n(res.dup.filter(d => d.twin).length)], [], ['提醒', '同一個編號出現很多列，只算一個人。結果請再核對過才使用。']);
+    const note = [[B ? '完整名單' : '名單', src(A)], ['編號欄', h(A, A.id)], ['姓名欄', h(A, A.name)]];
+    if (B) {
+      for (const l of B.lists) note.push([], ['紀錄' + (B.lists.length > 1 ? `「${l.label}」` : ''), src(l)], ['編號欄', h(l, l.id)], ['姓名欄', h(l, l.name)], ...(l.only ? [['只算', l.only]] : []), ...(l.split >= 0 ? [['分成不同欄的依據', h(l, l.split)]] : []), ['帶回來的欄位', l.cols.filter(x => l.take.includes(x.c) && x.c !== l.split).map(x => x.h).join('、') || '沒有選']);
+      note.push([], ['同一人同一項有很多筆時', last ? '只留日期最新的一筆' : '每一筆都列出來，往右排'], ['比對方式', res.mode === 'id' ? '用編號比對，姓名用來核對' : '用姓名比對'], [], ['完整名單人數', n(res.P.length)], ['有紀錄', n(now.hit.size)], ['沒有紀錄', n(now.miss.length)], ['要確認', n(now.ask.length)], ['只有紀錄裡有', n(now.only.length)], ...count.flatMap(x => [[x.label + '：有', n(x.got)], [x.label + '：沒有', n(x.no)]]));
+    }
+    note.push(['重複的組數', n(res.dup.filter(d => !d.twin && !d.more).length)], ['同名但編號不一樣的組數', n(res.dup.filter(d => d.twin).length)], [], ['提醒', '同一個編號出現很多列，只算一個人。結果請再核對過才使用。']);
     out.push({ name: '說明', rows: note });
     return write(out);
   }
-  return { read, headRow, columns, guess, compare, settle, report, write, norm, loose, broken, T, WHY, Oops, colName };
+  return { read, headRow, columns, guess, common, kinds: KIND.map(k => k[0]), carry, dateCol, day, valid, splits, splitCol, stack, titles, near, join, compare, settle, report, write, norm, loose, broken, T, WHY, Oops, colName };
 });

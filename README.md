@@ -9,7 +9,7 @@
 - `pdf-tools/pdf-toolbox-offline.html`：單機版，下載後用 Edge 或 Chrome 開啟，不需要網路。
 - `media-tools/`：影音轉檔工具，影片轉成 MP4、音樂轉成 MP3 並壓縮。檔案不會上傳。用到的開放原始碼元件寫在 `media-tools/LICENSES.txt`。
 - `slide-tools/`：簡報轉可編輯，把 NotebookLM 匯出的圖片簡報變成可以編輯的 PowerPoint。檔案不會上傳。使用者可以自己選擇用 AI 修字，這時文字才會送到選定的 AI 服務，金鑰由使用者自己輸入，網站不保管。
-- `roster-tools/`：名冊比對工具，放兩份名單找出誰還沒有、誰重複。檔案不會上傳。`roster-toolbox-offline.html` 是單機版。
+- `roster-tools/`：名冊比對工具，把施打、簽到這類紀錄接回全院名單，也列出誰還沒有。檔案不會上傳。`roster-toolbox-offline.html` 是單機版。
 - `deid-tools/`：去個資工具書，把檔案裡的個資換成代號或假資料，之後可以還原。檔案不會上傳。
 - `qr-tools/`：QR code 產生器，可以加 logo、選大小和格式。內容不會上傳。
 
