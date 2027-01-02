@@ -904,7 +904,6 @@ function formView(it, box, changed) {
 /* ---------- 畫面 ---------- */
 let tool = null, items = [], o = {}, extra = null, busy = false, dragged = null;
 const PIC = {
-  sum: 'M10 8h20v24H10zM15 15h10M15 20h10M15 25h5M31 6v6M28 9h6', tr: 'M8 11h13M14.500 8v3M18 11c-1 5-5 9-10 11M11 15c2 4 5 6 8 7M20 32l6-14 6 14M22 28h8',
   merge: 'M9 13h9v6h6v11H9zM22 9h9v14h-4', split: 'M9 9h9v22H9zM22 9h9v9h-9zM22 22h9v9h-9z', extract: 'M10 9h12v22H10zM25 20h8M30 16l4 4-4 4', remove: 'M10 9h14l6 6v16H10zM15 23h10', organize: 'M9 9h9v9H9zM22 9h9v9h-9zM9 22h9v9H9zM22 22h9v9h-9z', scan: 'M9 14V9h5M26 9h5v5M31 26v5h-5M14 31H9v-5M9 20h22',
   compress: 'M20 8v9M16 13l4 4 4-4M20 32v-9M16 27l4-4 4 4M9 20h22', repair: 'M12 31l11-11a6 6 0 0 0 8-8l-4 4-4-4 4-4a6 6 0 0 0-8 8L8 27z', ocr: 'M9 14V9h5M26 9h5v5M31 26v5h-5M14 31H9v-5M15 16h10M20 16v10', img2pdf: 'M8 10h24v20H8zM8 26l7-7 6 6 4-4 7 6M25 15h1', pdf2img: 'M8 10h24v20H8zM8 26l7-7 6 6 4-4 7 6M14 15h1',
   pdf2word: 'M10 8h14l6 6v18H10zM14 18l2.500 9 3.500-8 3.500 8 2.500-9', pdf2ppt: 'M8 10h24v16H8zM20 26v6M14 32h12M17 21v-7h4a2 2 0 0 1 0 5h-4', pdf2excel: 'M9 9h22v22H9zM9 16h22M9 23h22M17 9v22', pdf2md: 'M8 12h24v16H8zM12 24v-8l4 4 4-4v8M26 16v8M23 21l3 3 3-3',
@@ -914,8 +913,6 @@ const PIC = {
 const icon = id => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 40 40'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', PIC[id]); s.append(p); return s; };
 function home() {
   $('cats').replaceChildren(...CATS.map(([id, name]) => el('section', { className: 'cat', id: 'cat-' + id }, el('h2', { textContent: name }), el('div', { className: 'cards' }, ...TOOLS.filter(t => t.cat === id).map(t => el('a', { href: '#' + t.id, className: 'card' }, icon(t.id), el('span', {}, el('b', { textContent: t.name }), el('small', { textContent: t.desc }))))))));
-  const ai = (MODE === 'web' ? '' : 'https://orchidtea.github.io/pdf-tools/') + 'ai.html';
-  $('cats').append(el('section', { className: 'cat', id: 'cat-ai' }, el('h2', { textContent: 'AI 智慧' }), el('p', { textContent: '這兩項需要網路和自己的 API 金鑰，會在另一個頁面開啟。文件的文字會送到你選的 AI 服務，送出前可以先檢查和遮住個資。' }), el('div', { className: 'cards' }, ...[['sum', 'AI 摘要', '整理長文件的重點，也能自己下指示'], ['tr', 'AI 翻譯', '翻譯成中文、英文、日文等語言']].map(([id, n, d]) => el('a', { href: ai + '#' + id, className: 'card', ...(MODE === 'web' ? {} : { target: '_blank', rel: 'noopener noreferrer' }) }, icon(id), el('span', {}, el('b', { textContent: n }), el('small', { textContent: d })))))));
   $('cant').replaceChildren(...CANT.map(([a, b, c]) => el('div', {}, el('b', { textContent: a }), el('p', { textContent: b }), el('p', {}, el('strong', { textContent: '可以這樣做：' }), c))));
 }
 function free() { for (const i of items) { i.pdf?.destroy(); i.bmp?.close(); } items = []; }

@@ -18,17 +18,6 @@ const GROUPS = [
         ]
       },
       {
-        name: 'PDF AI 助手',
-        image: 'assets/i-ai.webp',
-        tip: '摘要和翻譯長文件',
-        text: '摘要、翻譯長文件，也能自己下指示。',
-        note: '需要網路和自己的 API 金鑰，文件的文字會送到你選的 AI 服務。含有個資的文件請不要使用。',
-        links: [
-          { text: '開啟工具', href: 'pdf-tools/ai.html' },
-          { text: '下載網頁檔', href: 'pdf-tools/pdf-ai-offline.html', download: 'PDF工具書_AI助手_需要網路.html' }
-        ]
-      },
-      {
         name: '圖片工具書',
         image: 'assets/i-photo.webp',
         tip: '轉檔、壓縮和編輯',

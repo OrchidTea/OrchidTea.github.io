@@ -108,7 +108,6 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     // 畫面上現在有沒有會不見、而且可以存的東西。
     const has = p => ({
       'pdf-tools/': () => seen('tool') && $('list').childElementCount > 0 && !(seen('mo') && !$('mo').querySelector('#save,#savez')),
-      'pdf-tools/ai.html': () => ['text', 'res', 'ask', 'words'].some(full),
       'image-tools/': () => p === 'edit' ? !!$('body').firstChild : $('list').childElementCount > 0,
       'deid-tools/': () => p ? ['l2', 'l3'].some((id, i) => $(id).textContent !== hint[i]) && !($('undone').firstChild && !$('save3')) : seen('setup') && !($('result').firstChild && !$('save1')),
       'qr-tools/': () => full('text') || seen('logorow'),
@@ -131,7 +130,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       }
       if (!box.open) box.showModal(); box.firstChild.nextSibling.firstChild.focus();
     };
-    const mine = e => e.target.closest?.('main') && !e.target.closest('#pgn,#jump,#prov,#model,#base,#key,#keep,#ok');
+    const mine = e => e.target.closest?.('main') && !e.target.closest('#pgn,#jump');
     for (const k of ['input', 'change']) addEventListener(k, e => { if (mine(e)) touch(); }, true);
     for (const k of ['drop', 'paste']) addEventListener(k, e => { if ((e.dataTransfer || e.clipboardData)?.files.length) touch(); }, true);
     addEventListener('click', e => {
@@ -237,7 +236,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       const h1 = hero.querySelector('h1'), side = make('div', { className: 'swti' }, h1, ...[...hero.querySelectorAll('.intro,.local,.trial')]);
       if (tool) (h1.querySelector('a') || h1).replaceChildren(picture(tool), tool.name);
       const spots = [[8, 30, 12, -10], [25, 27, 12, 7], [42, 31, 11, -6], [59, 27, 12, 8], [76, 31, 11, -8], [16, 74, 11, 9], [34, 75, 12, -5], [51, 74, 11, 8], [68, 75, 12, -6], [85, 73, 11, 7], [93, 27, 10, 9]];
-      const bits = ['pdf', 'photo', 'qr', 'card', 'slide', 'ledger', 'idcard', 'sign', 'tune', 'cut', 'ai', 'lock', 'media'].map(n => `assets/i-${n}.webp`).filter(f => f !== tool?.image).slice(0, spots.length);
+      const bits = ['pdf', 'photo', 'qr', 'card', 'slide', 'ledger', 'idcard', 'sign', 'tune', 'cut', 'lock', 'media'].map(n => `assets/i-${n}.webp`).filter(f => f !== tool?.image).slice(0, spots.length);
       hero.replaceChildren(side,
         make('div', { className: 'swpop', 'aria-hidden': 'true' }, ...bits.map((f, k) => { const [x, y, w, r] = spots[k]; return make('span', { style: `--k:${bits.length - k};--x:${x};--y:${y};--w:${w};--r:${r}` }, make('img', { src: at(f), alt: '' })); })),
         back('swme', make('img', { src: at('assets/guide.webp'), alt: '', width: 760, height: 904 }), make('b', { textContent: '回首頁' })));
