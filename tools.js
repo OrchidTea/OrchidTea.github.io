@@ -80,6 +80,16 @@ const GROUPS = [
           { text: '開啟工具', href: 'qr-tools/' },
           { text: '下載單機版（約 0.4 MB）', href: 'qr-tools/qr-code-offline.html', download: 'QR_code產生器_單機版.html' }
         ]
+      },
+      {
+        name: '短網址解析器',
+        image: 'assets/i-link.webp',
+        tip: '看短網址通到哪裡',
+        text: '把短網址還原成原本的長網址，先看它通到哪個網站，再決定要不要開。輸入同仁通行碼後，還能掃描有沒有惡意程式或釣魚的紀錄、預覽網站畫面。',
+        note: '網址會送到查詢程式（Cloudflare），掃描和看畫面時也會送給 Google，請不要貼含有個資或密碼的連結。沒查到風險不代表安全。',
+        links: [
+          { text: '開啟工具', href: 'url-tools/' }
+        ]
       }
     ]
   },
