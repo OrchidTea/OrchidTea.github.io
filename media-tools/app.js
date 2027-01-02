@@ -13,7 +13,8 @@
   };
   const rows = []; let busy = null, quiet = 0;
   const say = (t, ms) => { clearTimeout(quiet); $('msg').textContent = t || ''; $('msg').hidden = !t; if (ms) quiet = setTimeout(say, ms); };
-  const job = r => ({ want: r.sound ? 'mp3' : $('want').value, base: +$('press').value, cap: +$('cap').value, audio: +$('audio').value, track: r.pick?.value ? +r.pick.value : undefined });
+  const job = r => ({ want: r.sound ? 'mp3' : $('want').value, base: +$('press').value, cap: +$('cap').value, audio: +$('audio').value, track: r.pick?.value ? +r.pick.value : undefined, cut: cutting(r) && r.bars && SIDES.some(([s]) => r.cut[s]) ? { ...r.cut, W: r.bars.W, H: r.bars.H } : undefined });
+  const SIDES = [['t', '上'], ['b', '下'], ['l', '左'], ['r', '右']], cutting = r => !r.sound && $('want').value === 'mp4' && $('bars').value === 'cut';
   const key = r => JSON.stringify(job(r));
   const left = () => rows.filter(r => r.key !== key(r));
 
@@ -23,8 +24,9 @@
     $('go').textContent = n && n < rows.length ? `開始轉檔（${n} 個）` : '開始轉檔'; $('go').disabled = !!busy || !n;
     $('stop').hidden = !busy; $('all').hidden = done.length < 2 || !!busy; $('clear').disabled = !!busy;
     const film = rows.some(r => !r.sound), mp4 = film && $('want').value === 'mp4';
-    $('wantbox').hidden = !film; $('pressbox').hidden = $('capbox').hidden = !mp4; $('audiobox').hidden = mp4 && !rows.some(r => r.sound);
-    for (const e of document.querySelectorAll('#sets select,#list select')) e.disabled = !!busy;
+    $('wantbox').hidden = !film; $('pressbox').hidden = $('capbox').hidden = $('barsbox').hidden = !mp4; $('audiobox').hidden = mp4 && !rows.some(r => r.sound);
+    for (const e of document.querySelectorAll('#sets select,#list select,.cut input,.cut button')) e.disabled = !!busy;
+    for (const r of rows) { r.trim.hidden = !cutting(r); if (cutting(r)) find(r); }
     for (const r of rows) r.x.disabled = busy === r;
   }
   function note(r, text, bad) { r.say.textContent = text; r.say.className = bad ? 'er' : 'sm'; r.row.classList.toggle('bad', !!bad); }
@@ -34,9 +36,9 @@
       const r = { file, sound: SOUND.test(file.name) || file.type.startsWith('audio/') };
       r.say = el('p', { className: 'sm' }); r.say.setAttribute('role', 'status');
       r.bar = el('progress', { max: 1, value: 0, hidden: true }); r.bar.setAttribute('aria-label', file.name + ' 的進度');
-      r.acts = el('div', { className: 'bar' }); r.opt = el('div'); r.view = el('div');
+      r.acts = el('div', { className: 'bar' }); r.opt = el('div'); r.trim = el('div', { className: 'cut', hidden: true }); r.view = el('div');
       r.x = el('button', { type: 'button', textContent: '移除', onclick: () => { drop(r); } }); r.x.setAttribute('aria-label', '移除 ' + file.name);
-      r.row = el('li', { className: 'fl' }, el('div', { className: 'bar' }, el('div', { className: 'grow' }, el('span', { className: 'nm', textContent: file.name }), r.say), r.acts, r.x), r.opt, r.bar, r.view);
+      r.row = el('li', { className: 'fl' }, el('div', { className: 'bar' }, el('div', { className: 'grow' }, el('span', { className: 'nm', textContent: file.name }), r.say), r.acts, r.x), r.opt, r.trim, r.bar, r.view);
       rows.push(r); $('list').append(r.row); note(r, size(file.size)); peek(r);
     }
     window.touched?.(); paint();
@@ -53,6 +55,40 @@
     }
     paint();
   }
+  // 找黑邊：一次只看一個檔案，找到後畫出來讓人調
+  let line = Promise.resolve();
+  function find(r) {
+    if (r.find) return r.find;
+    const p = el('p', { className: 'sm', textContent: '等一下找黑邊' }); p.setAttribute('role', 'status'); r.trim.replaceChildren(p);
+    return r.find = line = line.then(async () => {
+      if (!rows.includes(r)) return; p.textContent = '正在找黑邊';
+      const b = await Convert.bars(r.file, d => { p.textContent = d.load !== undefined ? `這個格式要用備援核心，正在下載（約 12 MB，只需下載一次）${Math.round(d.load * 100)}%` : d.at ? `正在找黑邊 ${Math.round(d.at * 100)}%` : p.textContent; }).catch(e => { console.warn(e); if (e.code === 'download') r.find = null; return null; });
+      if (!b) { p.textContent = r.find ? '讀不出畫面，沒辦法找黑邊，會照原樣轉檔。' : '備援核心下載失敗，所以還沒找黑邊。請確認網路後重新選一次「裁掉黑邊」。'; if (!r.find) { r.find = Promise.resolve(); r.again = true; } return; }
+      r.bars = b; r.cut = { ...b.safe }; trimmer(r, p); paint();
+    });
+  }
+  function trimmer(r, p) {
+    const { W, H, safe, most, pics } = r.bars; let n = Math.floor(pics.length / 2);
+    const pic = el('canvas', { width: pics[0].width, height: pics[0].height }), box = el('div', { className: 'in' }), show = el('div', { className: 'pic' }, pic, box), g = pic.getContext('2d'); pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', '影片畫面，紅色的部分會被裁掉');
+    const put = {}, turn = () => { g.drawImage(pics[n], 0, 0); }, other = { t: 'b', b: 't', l: 'r', r: 'l' }, full = s => s === 't' || s === 'b' ? H : W;
+    const set = (s, x) => { r.cut[s] = Math.max(0, Math.min(Math.round(x / 2) * 2 || 0, full(s) - r.cut[other[s]] - Math.max(32, full(s) * .1 & ~1))); };
+    const draw = () => {
+      const c = r.cut, any = SIDES.some(([s]) => c[s]); for (const [s] of SIDES) { if (document.activeElement !== put[s]) put[s].value = c[s]; box.style[{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[s]] = c[s] / full(s) * 100 + '%'; }
+      const same = a => a && SIDES.every(([s]) => c[s] === a[s]), none = !SIDES.some(([s]) => safe[s]);
+      p.textContent = any ? `裁完的畫面是 ${W - c.l - c.r}×${H - c.t - c.b}（原本 ${W}×${H}）。` + (same(safe) && most ? '有些畫面的內容比較滿，可能是片頭，或黑邊上有字幕，所以先少裁一點。' : '') : (none ? most ? '大部分畫面有黑邊，但有些畫面是滿的，可能是片頭，或黑邊上有字幕，所以先不裁。' : '沒有找到黑邊。需要的話可以自己拉框線，或填要裁的大小。' : '這個影片不裁。');
+      auto.hidden = !!same(safe); more.hidden = !most || !!same(most); zero.hidden = !any;
+    };
+    const use = a => () => { Object.assign(r.cut, a); document.activeElement?.blur(); draw(); paint(); };
+    const auto = el('button', { type: 'button', textContent: '回到自動', onclick: use(safe) }), more = el('button', { type: 'button', textContent: '照大部分畫面裁', onclick: use(most) }), zero = el('button', { type: 'button', textContent: '這個不裁', onclick: use({ t: 0, b: 0, l: 0, r: 0 }) });
+    const next = el('button', { type: 'button', textContent: '換一個畫面看', hidden: pics.length < 2, onclick: () => { n = (n + 1) % pics.length; turn(); } });
+    const nums = el('div', { className: 'nums' }, ...SIDES.map(([s, name]) => {
+      put[s] = el('input', { type: 'number', min: 0, max: full(s), step: 2, inputMode: 'numeric', oninput: () => { set(s, +put[s].value); draw(); paint(); }, onblur: () => { put[s].value = r.cut[s]; } });
+      const grip = el('b', { className: s }); box.append(grip);
+      grip.onpointerdown = e => { if (busy) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); const a = r.cut[s], q = show.getBoundingClientRect(), k = s === 't' || s === 'b' ? H / q.height : W / q.width, sign = s === 't' || s === 'l' ? 1 : -1, at = e => s === 't' || s === 'b' ? e.clientY : e.clientX, z = at(e); grip.onpointermove = e => { set(s, a + (at(e) - z) * k * sign); draw(); }; grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = null; paint(); }; };
+      return el('label', {}, el('span', { textContent: name }), put[s]);
+    }));
+    r.trim.replaceChildren(p, show, el('div', { className: 'side' }, el('p', { className: 'sm', textContent: '紅色的部分會裁掉。可以拉框線，或直接填要裁多少像素。' }), nums, el('div', { className: 'bar' }, auto, more, next, zero))); turn(); draw();
+  }
   function drop(r) { if (busy === r) return; wipe(r); r.row.remove(); rows.splice(rows.indexOf(r), 1); paint(); }
   function wipe(r) { if (r.url) URL.revokeObjectURL(r.url); r.url = r.out = null; r.acts.replaceChildren(); r.view.replaceChildren(); }
   // 新檔名：同名就加字，不會蓋掉原檔
@@ -65,7 +101,7 @@
   function result(r, x, took) {
     wipe(r); r.out = x.blob; r.name = named(r, x.kind); r.url = URL.createObjectURL(x.blob);
     const a = r.file.size, b = x.blob.size, cut = Math.round((1 - b / a) * 100);
-    const extra = x.way === 'copy' ? '影像原本就夠小，直接搬過去，畫質完全一樣。' : x.hdr ? 'HDR 畫面已轉成一般色彩。' : '';
+    const extra = (x.cut ? '黑邊已裁掉' + (x.dims ? `，畫面是 ${x.dims.join('×')}。` : '。') : '') + (x.way === 'copy' ? '影像原本就夠小，直接搬過去，畫質完全一樣。' : x.hdr ? 'HDR 畫面已轉成一般色彩。' : '');
     note(r, `完成：${size(a)} 變成 ${size(b)}` + (cut >= 1 ? `，小了 ${cut}%。` : '，沒有變小，但格式比較通用。') + extra);
     const play = el('button', { type: 'button', textContent: '播放看看' });
     play.onclick = () => { if (r.view.firstChild) { r.view.replaceChildren(); play.textContent = '播放看看'; return; } const m = el(x.kind === 'mp3' ? 'audio' : 'video', { src: r.url, controls: true, playsInline: true }); r.view.append(m); play.textContent = '收起來'; m.play().catch(() => {}); };
@@ -77,7 +113,9 @@
     try { lock = await navigator.wakeLock?.request('screen'); } catch {}
     for (const r of list) {
       if (stop.signal.aborted) break; if (!rows.includes(r)) continue;
-      busy = r; const j = job(r), k = key(r), t0 = performance.now(); let t1 = 0, slow = false; wipe(r); n++;
+      busy = r;
+      if (cutting(r)) { paint(); note(r, '先找黑邊'); await Promise.race([find(r), new Promise(ok => stop.signal.addEventListener('abort', ok))]); if (stop.signal.aborted) { note(r, '已停止'); break; } }
+      const j = job(r), k = key(r), t0 = performance.now(); let t1 = 0, slow = false; wipe(r); n++;
       r.bar.hidden = false; r.bar.value = 0; note(r, '準備中'); paint(); say(list.length > 1 ? `正在轉第 ${n} 個，共 ${list.length} 個` : '正在轉檔，請不要關掉這一頁');
       try {
         const x = await Convert.run(r.file, j, d => {
@@ -99,6 +137,7 @@
   addEventListener('dragover', e => { e.preventDefault(); over(true); }); addEventListener('dragleave', e => { if (!e.relatedTarget) over(false); });
   addEventListener('drop', e => { e.preventDefault(); over(false); if (e.dataTransfer?.files.length) add([...e.dataTransfer.files]); });
   for (const id of ['want', 'press', 'cap', 'audio']) $(id).onchange = paint;
+  $('bars').onchange = () => { for (const r of rows) if (r.again) { r.again = false; r.find = null; } paint(); };
   $('go').onclick = start; $('clear').onclick = () => { while (rows.length) drop(rows[0]); say(); };
   $('all').onclick = async () => { for (const a of document.querySelectorAll('#list a.btn')) { a.click(); await new Promise(r => setTimeout(r, 500)); } };
   paint();

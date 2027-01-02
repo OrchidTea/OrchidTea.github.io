@@ -86,12 +86,21 @@ a{color: var(--cherry);}
 .fl{background:var(--pale);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:10px}
 .fl>div:empty,.fl .bar>.bar:empty{display:none}.fl .bar{margin:0}.fl .grow{flex:1 1 260px}.fl p{margin:2px 0 0;overflow-wrap:anywhere}.fl.bad{border-color:var(--cherry)}
 .fl .pen{flex-wrap:wrap}.fl .pen select{width:auto;max-width:100%}
+.cut{display:grid;gap:10px 18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.cut>.sm{grid-column:1/-1;margin:0}.cut .side{display:grid;gap:12px}
+.cut .pic{position:relative;overflow:hidden;border-radius:10px;justify-self:start;line-height:0;background:#000}.cut canvas{display:block;max-width:100%;max-height:46vh;width:auto;height:auto}
+.cut .in{position:absolute;box-shadow:0 0 0 2000px #b3264f99;outline:2px solid #ffe9c4}
+.cut .in b{position:absolute;touch-action:none}.cut .in b::after{content:"";position:absolute;background:#ffe9c4;border:1px solid #4a2a63;border-radius:6px;inset:0;margin:auto}
+.cut .in .t,.cut .in .b{left:28px;right:28px;height:28px;cursor:ns-resize}.cut .in .l,.cut .in .r{top:28px;bottom:28px;width:28px;cursor:ew-resize}
+.cut .in .t{top:0}.cut .in .b{bottom:0}.cut .in .l{left:0}.cut .in .r{right:0}
+.cut .in .t::after,.cut .in .b::after{width:44px;height:8px}.cut .in .l::after,.cut .in .r::after{width:8px;height:44px;max-height:100%}
+.cut .in .t::after{margin-top:2px}.cut .in .b::after{margin-bottom:2px}.cut .in .l::after{margin-left:2px}.cut .in .r::after{margin-right:2px}
+.cut .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.cut .nums span{display:block;font-weight:700}
 progress{width:100%;height:12px;accent-color:#ff8fb0}
 .btn{display:inline-flex;align-items:center;min-height:46px;border-radius:24px;padding:8px 20px;background:linear-gradient(135deg,#c93b65,#971b46);color:#fff;border:1.5px solid #f0c9a0;font-weight:700;text-decoration:none}
 video,audio{display:block;width:100%;max-height:60vh;border-radius:12px}video{background:#000}
 p.sm{margin:0}.drop span{display:block}
 #msg{z-index:30}
-@media(max-width:640px){.drop{padding:22px 10px}.drop .k{font-size:19px}.fl{padding:14px 12px}.fl .bar{gap:8px}.fl button,.fl .btn{padding-left:13px;padding-right:13px}#foot .go{flex:1 1 100%}}
+@media(max-width:640px){.cut{grid-template-columns:minmax(0,1fr)}.cut .nums{gap:8px}.cut .nums input{padding:8px 6px}.drop{padding:22px 10px}.drop .k{font-size:19px}.fl{padding:14px 12px}.fl .bar{gap:8px}.fl button,.fl .btn{padding-left:13px;padding-right:13px}#foot .go{flex:1 1 100%}}
 </style></head><body class="work">
 <header><img class="bn" src="../assets/banner2.webp" alt=""><canvas id="petals" aria-hidden="true"></canvas>
 <div class="hero"><div><h1><img class="lg" src="../assets/i-media.webp" alt="">影音轉檔工具</h1><div class="local">檔案只在這台裝置裡處理，不會上傳</div></div><img src="../assets/girl.webp" alt="銀紫色長髮、紅色眼睛的角色雙手介紹工具"></div></header>
@@ -102,6 +111,7 @@ p.sm{margin:0}.drop span{display:block}
 <label id="wantbox"><span>影片要轉成</span><select id="want"><option value="mp4">MP4 影片</option><option value="mp3">只要聲音，存成 MP3</option></select></label>
 <label id="pressbox"><span>壓縮程度</span><select id="press"><option value="4000">一般，建議</option><option value="2000">檔案小一點</option><option value="8000">畫質好一點</option></select></label>
 <label id="capbox"><span>畫面大小</span><select id="cap"><option value="1080">最大 1080p，建議</option><option value="720">最大 720p，傳訊息用</option><option value="480">最大 480p，檔案最小</option><option value="0">維持原本</option></select></label>
+<label id="barsbox"><span>影片黑邊</span><select id="bars"><option value="keep">保留原樣</option><option value="cut">裁掉黑邊</option></select></label>
 <label id="audiobox"><span>MP3 音質</span><select id="audio"><option value="192">192 kbps，建議</option><option value="128">128 kbps，檔案小一點</option><option value="64">64 kbps，上課或會議錄音</option><option value="320">320 kbps，最好</option></select></label></div>
 <ul id="list"></ul>
 <div class="bar" id="foot" hidden><button class="go" id="go" type="button">開始轉檔</button><button id="stop" type="button" hidden>停止</button><button id="all" type="button" hidden>全部下載</button><button id="clear" type="button">清空</button></div></div>
@@ -110,10 +120,11 @@ p.sm{margin:0}.drop span{display:block}
 <li>轉好的 MP4 是 H.264 影像加 AAC 聲音，手機、電腦、電視和 PowerPoint 大多能直接播放，不用另外裝解碼器。</li>
 <li>AVI、WMV、MPG 等瀏覽器讀不了的格式，第一次會下載約 12 MB 的備援核心，轉檔也比較慢，可能比影片本身還久。長影片請用電腦轉。</li>
 <li>MKV 有好幾種聲音時只會留一種，可以自己選。影片裡附的字幕不會留下來。</li>
+<li>「裁掉黑邊」只切掉外圍，畫面不會拉長或壓扁。黑邊上有字幕時會先留著字幕，要一起裁掉可以自己調。</li>
 <li>有版權保護的影片和音樂不能轉。</li>
 <li>原檔不會被改到。拍攝地點等資訊不會帶到新影片裡。</li>
 <li>轉檔時請讓這一頁開著，關掉就會停止，轉好沒下載的檔案也會不見。</li></ul></section></main>
 <footer>by OrchidTea　<a href="../">回到工具書首頁</a>　<a href="LICENSES.txt">開放原始碼授權</a></footer>
 <script src="../assets/scene.js?v=b43c7344"></script><script src="v/mediabunny.js?v=444d8b97"></script><script src="v/mediabunny-mp3-encoder.min.js?v=0d5c2488"></script><script src="v/mediabunny-aac-encoder.min.js?v=bba0b749"></script>
-<script src="core.js?v=928c8f43"></script><script src="app.js?v=76b79205"></script>
+<script src="core.js?v=e1909a0d"></script><script src="app.js?v=67a18eef"></script>
 </body></html>
