@@ -32,8 +32,9 @@
       g.fillRect(0, 0, c.width, c.height);
       return [c, g];
     };
+    const unit = (c) => 900 / Math.min(Math.max(c.width, c.height), 1.6 * Math.min(c.width, c.height));
     const viewOf = async (it) => {
-      const k = 900 / Math.max(it.src.width, it.src.height);
+      const k = unit(it.src);
       return { width: it.src.width * k, height: it.src.height * k };
     };
     const flatPage = async (it) => ({ c: it.src });
@@ -779,7 +780,7 @@
         if (start || flat && !zoomed) {
           zoomed = true;
           if (flat) z = 1;
-          zoom(flat ? Math.min(fit(), (desk.clientHeight - 28) / vp.height) : vp.width > vp.height ? fit() : Math.min(fit(), 1.4));
+          zoom(flat ? vp.height > vp.width * 1.7 ? Math.min(fit(), it.src.width / vp.width) : Math.min(fit(), (desk.clientHeight - 28) / vp.height) : vp.width > vp.height ? fit() : Math.min(fit(), 1.4));
         } else zoom(z);
         desk.scrollTop = 0;
         shown = "";
@@ -797,6 +798,419 @@
         return objs;
       }, { api });
     }
+    const BINS = 48, TOL = 3, LONGEST = 3e4;
+    function features(g, W, H) {
+      const d = g.getImageData(0, 0, W, H).data, f = new Float32Array(H * BINS);
+      for (let b = 0; b < BINS; b++) {
+        const a = Math.floor(b * W / BINS), z = Math.floor((b + 1) * W / BINS), n = Math.ceil((z - a) / 2);
+        for (let y = 0; y < H; y++) {
+          let s = 0;
+          for (let x = a, i = (y * W + a) * 4; x < z; x += 2, i += 8) s += d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1;
+          f[y * BINS + b] = s / n;
+        }
+      }
+      return f;
+    }
+    function shift(F, P, H) {
+      let changed = 0, edges = 0, kept = 0;
+      const list = [];
+      for (let y = 1; y < H; y++) for (let b = 0; b < BINS; b++) {
+        const i = y * BINS + b, c = Math.abs(F[i] - P[i]) > TOL, e = Math.abs(F[i] - F[i - BINS]) > TOL;
+        if (c) changed++;
+        if (e) {
+          edges++;
+          if (c) list.push(i);
+          else kept++;
+        }
+      }
+      if (changed < 30) return 0;
+      const step = Math.max(1, list.length / 700), pick = [];
+      for (let k = 0; k < list.length; k += step) pick.push(list[Math.floor(k)]);
+      const need = Math.max(10, pick.length * 0.1);
+      let best = 0, at = 0;
+      for (let m = 1; m < H; m++) for (const dy of [m, -m]) {
+        let n = 0, ok = 0;
+        for (const i of pick) {
+          const j = i + dy * BINS;
+          if (j < BINS || j >= P.length) continue;
+          n++;
+          if (Math.abs(F[i] - P[j]) <= TOL && Math.abs(F[i - BINS] - P[j - BINS]) <= TOL) ok++;
+        }
+        if (n >= need && ok / n > best + 5e-3) {
+          best = ok / n;
+          at = dy;
+        }
+      }
+      if (best >= 0.65) return at;
+      return kept > edges * 0.6 || changed < H * BINS * 0.04 ? 0 : null;
+    }
+    class Stitch {
+      constructor() {
+        this.W = 0;
+      }
+      begin(src, b) {
+        const W = b.w, H = b.h;
+        Object.assign(this, { W, H, pos: 0, max: 0, top: 0, bottom: H, left: 0, right: BINS, lost: false, full: false, back: false });
+        this.rowFix = new Float32Array(H);
+        this.rowMove = new Float32Array(H);
+        this.colFix = new Float32Array(BINS);
+        this.colMove = new Float32Array(BINS);
+        this.now = canvasOf(W, H);
+        this.g = this.now.getContext("2d", { willReadFrequently: true });
+        this.first = canvasOf(W, H);
+        this.last = canvasOf(W, H);
+        this.long = canvasOf(W, H * 2);
+        this.g.drawImage(src, b.x, b.y, W, H, 0, 0, W, H);
+        this.P = features(this.g, W, H);
+        this.keep(this.first);
+        this.keep(this.last);
+        this.long.getContext("2d").drawImage(this.now, 0, 0);
+      }
+      keep(c) {
+        c.getContext("2d").drawImage(this.now, 0, 0);
+      }
+      get height() {
+        return this.max + this.H;
+      }
+      push(src, b) {
+        const W = b.w, H = b.h;
+        if (!this.W) return this.begin(src, b);
+        if (this.full) return;
+        this.g.drawImage(src, b.x, b.y, W, H, 0, 0, W, H);
+        const F = features(this.g, W, H), dy = shift(F, this.P, H);
+        if (dy === null || dy && Math.abs(dy) > this.bottom - this.top - 8) {
+          this.lost = true;
+          return;
+        }
+        this.lost = false;
+        if (!dy) {
+          this.P = F;
+          if (!this.max) {
+            this.keep(this.first);
+            this.long.getContext("2d").drawImage(this.now, 0, 0);
+          }
+          if (this.pos === this.max) this.keep(this.last);
+          return;
+        }
+        this.learn(F, dy);
+        this.P = F;
+        this.pos += dy;
+        if (this.pos <= this.max) return;
+        if (this.pos + H > LONGEST || (this.pos + H) * W > MAX) {
+          this.full = true;
+          return;
+        }
+        if (this.pos + H > this.long.height) {
+          const c = canvasOf(W, Math.min(LONGEST, this.long.height * 2));
+          c.getContext("2d").drawImage(this.long, 0, 0);
+          this.long = c;
+        }
+        const y = Math.max(this.top, Math.min(Math.round(H * 0.3), this.bottom - (this.pos - this.max) - 4)), h = this.bottom - y;
+        this.long.getContext("2d").drawImage(this.now, 0, y, W, h, 0, this.pos + y, W, h);
+        this.max = this.pos;
+        this.keep(this.last);
+      }
+      /* 找出不跟著捲動的標題列、狀態列和側邊欄 */
+      learn(F, dy) {
+        const { H, P } = this, fix = new Uint8Array(H * BINS);
+        for (let y = Math.max(0, -dy); y < Math.min(H, H - dy); y++) for (let b = 0; b < BINS; b++) {
+          const i = y * BINS + b, s = Math.abs(F[i] - P[i]) <= TOL, m = Math.abs(F[i] - P[i + dy * BINS]) <= TOL;
+          if (s && !m) {
+            fix[i] = 1;
+            this.colFix[b]++;
+          } else if (m && !s) {
+            fix[i] = 2;
+            this.colMove[b]++;
+          }
+        }
+        for (let y = Math.max(0, H - dy); dy > 0 && y < H; y++) for (let b = 0; b < BINS; b++) {
+          const i = y * BINS + b, up = i - dy * BINS;
+          if (Math.abs(F[i] - P[i]) > TOL) fix[i] = 2;
+          else if (up >= 0 && Math.abs(P[i] - F[up]) > TOL) fix[i] = 1;
+        }
+        const still2 = (b) => this.colFix[b] > 20 && this.colFix[b] > this.colMove[b] * 50, moves = (b) => this.colMove[b] > this.colFix[b];
+        let l = 0;
+        for (let b = 0; b < BINS / 2 && !moves(b); b++) if (still2(b)) l = b + 1;
+        let r = BINS;
+        for (let b = BINS - 1; b >= BINS / 2 && !moves(b); b--) if (still2(b)) r = b;
+        this.left = l;
+        this.right = r;
+        for (let y = 0; y < H; y++) {
+          let a = 0, m = 0;
+          for (let b = l; b < r; b++) {
+            const v = fix[y * BINS + b];
+            if (v === 1) a++;
+            else if (v === 2) m++;
+          }
+          if (a > m) this.rowFix[y]++;
+          else if (m) this.rowMove[y]++;
+        }
+        let t = 0;
+        for (let y = 0; y < H * 0.45 && this.rowMove[y] <= this.rowFix[y]; y++) if (this.rowFix[y] > this.rowMove[y]) t = y + 1;
+        let z = H;
+        for (let y = H - 1; y > H * 0.55 && this.rowMove[y] <= this.rowFix[y]; y--) if (this.rowFix[y] > this.rowMove[y]) z = y;
+        this.top = t;
+        this.bottom = z;
+      }
+      get framed() {
+        return this.max > 0 && (this.top > 0 || this.bottom < this.H || this.left > 0 || this.right < BINS);
+      }
+      result(only2) {
+        const { W, H, max, top, bottom } = this, a = Math.floor(this.left * W / BINS), z = Math.floor(this.right * W / BINS);
+        if (only2 && max) {
+          const c2 = canvasOf(z - a, max + bottom - top);
+          c2.getContext("2d").drawImage(this.long, -a, -top);
+          return c2;
+        }
+        const c = canvasOf(W, max + H), g = c.getContext("2d");
+        g.drawImage(this.long, 0, 0, W, max + bottom, 0, 0, W, max + bottom);
+        if (max) {
+          g.drawImage(this.first, 0, 0, W, Math.max(top, 1), 0, 0, W, Math.max(top, 1));
+          if (bottom < H) g.drawImage(this.last, 0, bottom, W, H - bottom, 0, max + bottom, W, H - bottom);
+          for (const [x, w] of [[0, a], [z, W - z]]) if (w > 0) {
+            g.drawImage(this.first, x, 0, w, bottom, x, 0, w, bottom);
+            g.fillStyle = common(this.first, x, w, bottom);
+            g.fillRect(x, bottom, w, max);
+          }
+        }
+        return c;
+      }
+    }
+    const common = (c, x, w, h) => {
+      const d = c.getContext("2d").getImageData(x, 0, w, h).data, n = {};
+      let top = "#fff", most = 0;
+      for (let i = 0; i < d.length; i += 52) {
+        const k = `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`;
+        if ((n[k] = (n[k] || 0) + 1) > most) {
+          most = n[k];
+          top = k;
+        }
+      }
+      return top;
+    };
+    let cap = null, got = null, only = false;
+    const TITLE = document.title;
+    async function frames(track, on) {
+      if (window.MediaStreamTrackProcessor) {
+        const r = new MediaStreamTrackProcessor({ track }).readable.getReader();
+        for (; ; ) {
+          const { value: f, done } = await r.read();
+          if (done) return;
+          try {
+            on(f, f.displayWidth, f.displayHeight);
+          } finally {
+            f.close();
+          }
+        }
+      }
+      const v = el("video", { muted: true, srcObject: new MediaStream([track]) });
+      await v.play();
+      const u = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),120)"], { type: "text/javascript" })), w = new Worker(u);
+      await new Promise((r) => {
+        w.onmessage = () => {
+          if (track.readyState === "ended") return r();
+          if (v.videoWidth) on(v, v.videoWidth, v.videoHeight);
+        };
+      });
+      w.terminate();
+      URL.revokeObjectURL(u);
+    }
+    async function capture() {
+      let stream;
+      const ctl = window.CaptureController && CaptureController.prototype.setFocusBehavior ? new CaptureController() : null;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "window", cursor: "never", width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 12, max: 15 } }, audio: false, selfBrowserSurface: "exclude", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude", ...ctl ? { controller: ctl } : {} });
+      } catch (e) {
+        console.warn(e);
+        throw new Oops(e.name === "NotAllowedError" ? "沒有開始截圖。可能是按了取消，或這台電腦的設定不允許擷取畫面。" : "無法擷取畫面，請換一個視窗再試一次。");
+      }
+      const track = stream.getVideoTracks()[0], kind = track.getSettings().displaySurface;
+      if (kind === "monitor") {
+        track.stop();
+        throw new Oops("請選「視窗」或「分頁」。整個螢幕會把這個工具也截進去。");
+      }
+      for (const how of ["no-focus-change", "focus-capturing-application"]) try {
+        ctl == null ? void 0 : ctl.setFocusBehavior(how);
+        break;
+      } catch (e) {
+        console.warn(e);
+      }
+      got = null;
+      const me = cap = { s: null, track, panel: null, view: canvasOf(1, 1), box: null, error: null };
+      showShot();
+      track.addEventListener("ended", () => finish(me));
+      frames(track, (f, w, h) => {
+        if (cap !== me) return;
+        if (me.s) {
+          if (w !== me.w || h !== me.h) {
+            if (me.s.max) {
+              me.s.lost = true;
+              return status();
+            }
+            me.box = null;
+            me.w = w;
+            me.h = h;
+            me.s = new Stitch();
+          }
+          const b = me.box || { x: 0, y: 0, w, h };
+          me.s.push(f, b);
+          status();
+          if (me.s.full) finish(me);
+          return;
+        }
+        const v = me.view;
+        if (v.width !== w || v.height !== h) {
+          v.width = w;
+          v.height = h;
+          me.w = w;
+          me.h = h;
+          me.box = null;
+          frameBox();
+        }
+        v.getContext("2d").drawImage(f, 0, 0, w, h);
+        $("go2") && ($("go2").disabled = false);
+      }).catch((e) => {
+        console.error(e);
+        if (cap === me) {
+          me.error = e;
+          finish(me);
+        }
+      });
+    }
+    function frameBox() {
+      const f = $("frame"), b = cap == null ? void 0 : cap.box;
+      if (!f) return;
+      f.hidden = !b;
+      $("whole").disabled = !b;
+      $("go2").textContent = b ? "開始截框內的範圍" : "開始截整個視窗";
+      if (b) f.style.cssText = `left:${b.x / cap.w * 100}%;top:${b.y / cap.h * 100}%;width:${b.w / cap.w * 100}%;height:${b.h / cap.h * 100}%`;
+    }
+    function picker() {
+      const me = cap, pad = el("div", { className: "pick" }, me.view, el("div", { id: "frame", hidden: true })), at = (e) => {
+        const r = pad.getBoundingClientRect();
+        return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * me.w, Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * me.h];
+      };
+      pad.onpointerdown = (e) => {
+        if (e.button || !me.w) return;
+        e.preventDefault();
+        pad.setPointerCapture(e.pointerId);
+        const [x0, y0] = at(e);
+        pad.onpointermove = (e2) => {
+          const [x, y] = at(e2);
+          me.box = { x: Math.round(Math.min(x, x0)), y: Math.round(Math.min(y, y0)), w: Math.round(Math.abs(x - x0)), h: Math.round(Math.abs(y - y0)) };
+          frameBox();
+        };
+        pad.onpointerup = pad.onpointercancel = () => {
+          pad.onpointermove = pad.onpointerup = pad.onpointercancel = null;
+          if (me.box && (me.box.w < 96 || me.box.h < 96)) {
+            me.box = null;
+            say("框的範圍太小，請再框一次。", 4e3);
+          }
+          frameBox();
+        };
+      };
+      $("body").replaceChildren(el("p", { className: "ok", textContent: "拖曳框出要截的範圍，不框就是整個視窗" }), pad, el("div", { className: "bar" }, el("button", { className: "go", id: "go2", disabled: !me.w, onclick: () => attempt(roll) }), el("button", { id: "whole", textContent: "清除框線", onclick: () => {
+        me.box = null;
+        frameBox();
+      } }), el("button", { textContent: "取消", onclick: () => finish(me) })), el("p", { className: "sm", textContent: "固定不動的標題列和側邊欄不要框進去，效果最好。" }));
+      frameBox();
+    }
+    async function roll() {
+      const me = cap, b = me.box || { x: 0, y: 0, w: me.w, h: me.h };
+      me.s = new Stitch();
+      me.s.push(me.view, b);
+      showShot();
+      if (!window.documentPictureInPicture) return;
+      let w;
+      try {
+        w = await documentPictureInPicture.requestWindow({ width: 340, height: 170 });
+      } catch (e) {
+        return console.warn(e);
+      }
+      if (cap !== me) return w.close();
+      me.panel = w;
+      w.addEventListener("pagehide", () => {
+        me.panel = null;
+      });
+      w.document.documentElement.lang = "zh-Hant-TW";
+      w.document.title = "長截圖";
+      w.document.head.append(el("style", { textContent: 'body{margin:0;padding:16px;font:16px/1.6 "Microsoft JhengHei",sans-serif;background:#fdf6fb;color:#3b1f50}p{margin:0 0 12px;font-weight:700}.er{color:#b3234f}button{font:inherit;padding:6px 16px;border-radius:99px;border:1px solid #cdb7d6;background:#fff;color:inherit;cursor:pointer;margin:0 6px 6px 0}.go{background:#a82a55;border-color:#a82a55;color:#fff}button:focus-visible{outline:3px solid #7a4b9e;outline-offset:2px}' }));
+      w.document.body.append(el("p", { id: "st", textContent: words(me.s) }), el("div", { className: "bar" }, ...buttons()));
+    }
+    const words = (s) => !s.W ? "準備中…" : s.lost ? "接不起來，請往回捲一點，再慢慢往下" : s.max ? `已接到 ${s.height} 像素，可以繼續往下捲` : "可以開始往下捲了";
+    function status() {
+      var _a;
+      const t = words(cap.s);
+      document.title = cap.s.lost ? "請往回捲一點" : `截圖中 ${cap.s.height || ""}`;
+      for (const d of [document, (_a = cap.panel) == null ? void 0 : _a.document]) {
+        const p = d == null ? void 0 : d.getElementById("st");
+        if (p && p.textContent !== t) {
+          p.textContent = t;
+          p.className = cap.s.lost ? "ok er" : "ok";
+        }
+      }
+    }
+    function finish(me) {
+      var _a, _b, _c;
+      if (!me || cap !== me) return;
+      cap = null;
+      me.track.stop();
+      (_a = me.panel) == null ? void 0 : _a.close();
+      document.title = TITLE;
+      if (window.touched) window.touched();
+      if ((_b = me.s) == null ? void 0 : _b.W) {
+        got = me.s;
+        only = false;
+      }
+      say(me.error ? "擷取中斷了，已保留目前接好的部分。" : ((_c = me.s) == null ? void 0 : _c.full) ? "已經到長度上限，先截到這裡。" : "");
+      showShot();
+    }
+    const buttons = () => [el("button", { className: "go", textContent: "完成", onclick: () => finish(cap) }), el("button", { textContent: "從這裡重新開始", onclick: () => {
+      const o = cap.s;
+      if (!o.W) return;
+      cap.s = new Stitch();
+      cap.s.push(o.now, { x: 0, y: 0, w: o.W, h: o.H });
+      status();
+    } })];
+    const attempt = async (f) => {
+      say("");
+      try {
+        await f();
+      } catch (e) {
+        console.error(e);
+        say(e instanceof Oops ? e.message : "無法開始截圖，請再試一次。");
+      }
+    };
+    function begin() {
+      var _a;
+      if (!((_a = navigator.mediaDevices) == null ? void 0 : _a.getDisplayMedia)) return say("這個瀏覽器不能擷取畫面。請在電腦上用 Chrome 或 Edge 開啟。");
+      attempt(capture);
+    }
+    function showShot() {
+      if (tab !== "shot") return;
+      const b = $("body");
+      if (cap && !cap.s) return picker();
+      if (cap) return b.replaceChildren(el("div", { className: "panel" }, el("p", { id: "st", className: "ok", textContent: words(cap.s) }), el("p", { className: "sm", textContent: "慢慢往下捲，到底後按「完成」或瀏覽器的「停止共用」。" }), el("div", { className: "bar" }, ...buttons())));
+      if (!got) return b.replaceChildren(el("ol", { className: "how" }, ...["按「開始截圖」。截網頁請選「分頁」，截其他程式請選「視窗」。", "在預覽圖上框出要截的範圍，按「開始」。", "回到那個視窗慢慢往下捲，框內的畫面會自動接成一張。不捲動就是一般截圖。", "按「完成」，再打馬賽克或存檔。"].map((t) => el("li", { textContent: t }))), el("div", { className: "bar" }, el("button", { className: "go", id: "shoot", textContent: "開始截圖", onclick: begin })));
+      const c = got.result(only), view = el("div", { className: "view", tabIndex: 0, ariaLabel: "截圖預覽，可以捲動" }, c), name = `截圖_${stampNow()}`;
+      b.replaceChildren(
+        el("p", { className: "ok", textContent: `截圖完成，${c.width}×${c.height}` }),
+        ...got.framed ? [el("label", { className: "only" }, el("input", { type: "checkbox", id: "only", checked: only, onchange: (e) => {
+          only = e.target.checked;
+          showShot();
+          $("only").focus();
+        } }), "只留捲動的內容，去掉固定的標題列和側邊欄")] : [],
+        view,
+        el("div", { className: "bar" }, el("button", { className: "go", id: "toedit", textContent: "打馬賽克和編輯", onclick: () => {
+          pic = { id: ++uid, name: name + ".png", bytes: 0, ext: "png", src: c, pages: 1 };
+          location.hash = "#edit";
+        } }), el("button", { id: "shsave", textContent: "直接存檔", onclick: () => working("處理中…", async () => save(name + ".png", await blobOf(c, MIME.png))) }), el("button", { textContent: "重新截圖", onclick: begin }))
+      );
+    }
+    const stampNow = () => {
+      const d = /* @__PURE__ */ new Date(), p = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    };
     const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }, MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
     const MAX = 4e7;
     let heif = null;
@@ -948,12 +1362,13 @@
       $("run").disabled = $("copy").disabled = false;
     };
     function route() {
-      const t = location.hash === "#edit" ? "edit" : location.hash === "#convert" ? "convert" : "compress", many = t !== "edit", conv = t === "convert";
+      const t = { "#edit": "edit", "#shot": "shot", "#convert": "convert" }[location.hash] || "compress", many = t === "compress" || t === "convert", conv = t === "convert";
       if (t === tab) return;
       tab = t;
       items = lists[t] || items;
       say("");
       document.querySelectorAll(".tabs a").forEach((a) => a.hash === "#" + t ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+      document.querySelector(".drop").hidden = t === "shot";
       $("fm").multiple = many;
       $("dl").textContent = many ? "選擇圖片，或拖到這裡" : "選擇一張圖片，或拖到這裡";
       $("run").textContent = conv ? "開始轉檔" : many ? "開始壓縮" : "存檔";
@@ -963,13 +1378,16 @@
       $("tbox").hidden = true;
       draw();
       if (t === "edit") openEditor();
-      else {
+      else if (t === "shot") {
+        document.body.classList.remove("editing");
+        showShot();
+      } else {
         $("body").replaceChildren();
         document.body.classList.remove("editing");
       }
     }
     function draw() {
-      const c = tab !== "edit", conv = tab === "convert", any = c ? items.length > 0 : !!pic;
+      const c = tab === "compress" || tab === "convert", conv = tab === "convert", any = c ? items.length > 0 : tab === "edit" && !!pic;
       $("list").hidden = !c;
       $("opts").hidden = $("acts").hidden = !any;
       $("copy").hidden = c;
@@ -1028,6 +1446,10 @@
     async function add(files) {
       files = [...files];
       if (!files.length) return;
+      if (tab === "shot") {
+        location.hash = "#edit";
+        await new Promise((r) => setTimeout(r, 50));
+      }
       const bad = [], list = items, conv = tab === "convert";
       await working("讀取中…", async () => {
         if (tab === "edit") {
@@ -1049,7 +1471,7 @@
       });
     }
     function finished() {
-      const c = canvasOf(pic.src.width, pic.src.height), g = c.getContext("2d"), k = 900 / Math.max(c.width, c.height);
+      const c = canvasOf(pic.src.width, pic.src.height), g = c.getContext("2d"), k = unit(c);
       g.drawImage(pic.src, 0, 0);
       paintAll(g, c.width, c.height, { width: c.width * k, height: c.height * k }, ed()[0]);
       return c;

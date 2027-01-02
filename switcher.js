@@ -104,11 +104,11 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     const $ = id => document.getElementById(id), full = id => !!$(id)?.value.trim(), seen = id => !!$(id) && !$(id).hidden;
     const page = path.replace(at('./'), ''), hint = ['l2', 'l3'].map(id => $(id)?.textContent);
     // 同一頁裡互不相干的內容分開記，例如圖片的「壓縮」和「編輯」。
-    const part = () => page === 'image-tools/' ? { '#edit': 'edit', '#convert': 'convert' }[location.hash] || 'compress' : page === 'deid-tools/' && location.hash === '#restore' ? 'restore' : '';
+    const part = () => page === 'image-tools/' ? { '#edit': 'edit', '#convert': 'convert', '#shot': 'shot' }[location.hash] || 'compress' : page === 'deid-tools/' && location.hash === '#restore' ? 'restore' : '';
     // 畫面上現在有沒有會不見、而且可以存的東西。
     const has = p => ({
       'pdf-tools/': () => seen('tool') && $('list').childElementCount > 0 && !(seen('mo') && !$('mo').querySelector('#save,#savez')),
-      'image-tools/': () => p === 'edit' ? !!$('body').firstChild : $('list').childElementCount > 0,
+      'image-tools/': () => p === 'edit' ? !!$('body').firstChild : p === 'shot' ? !!$('body').querySelector('.view,#st') : $('list').childElementCount > 0,
       'deid-tools/': () => p ? ['l2', 'l3'].some((id, i) => $(id).textContent !== hint[i]) && !($('undone').firstChild && !$('save3')) : seen('setup') && !($('result').firstChild && !$('save1')),
       'qr-tools/': () => full('text') || seen('logorow'),
       'slide-tools/': () => seen('work') || seen('prog'),
@@ -116,7 +116,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       'roster-tools/': () => seen('setup')
     }[page]?.() ?? false);
     // 要存幾個檔才算存完：一次做出好幾個檔時，要全部存過，或存成一個 ZIP。
-    const need = () => page === 'deid-tools/' ? document.querySelectorAll('#save1,#save2').length || 1 : page === 'pdf-tools/' ? document.querySelectorAll('#mo .fl').length || 1 : page === 'image-tools/' && part() !== 'edit' ? $('list').childElementCount : page === 'media-tools/' ? document.querySelectorAll('#list .fl:not(.bad)').length || 1 : 1;
+    const need = () => page === 'deid-tools/' ? document.querySelectorAll('#save1,#save2').length || 1 : page === 'pdf-tools/' ? document.querySelectorAll('#mo .fl').length || 1 : page === 'image-tools/' && !/edit|shot/.test(part()) ? $('list').childElementCount : page === 'media-tools/' ? document.querySelectorAll('#list .fl:not(.bad)').length || 1 : 1;
     const todo = new Set(), kept = new Set(); let now = part(), going = false;
     const settle = () => { if (!has(now)) todo.delete(now); return todo.size > 0; };
     const stop = e => { if (!going && settle()) { e.preventDefault(); e.returnValue = true; } };
@@ -144,6 +144,8 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
     }, true);
     // 只換網址的 # 也會清掉內容的兩個地方：PDF 工具書換功能、離開圖片編輯。
     addEventListener('hashchange', e => {
+      // 長截圖送進編輯器，還沒存檔的記號跟著過去。
+      if (now === 'shot' && part() === 'edit' && todo.delete('shot')) { kept.clear(); now = 'edit'; return touch(); }
       const loses = page === 'pdf-tools/' || now === 'edit';
       if (loses && has(now) && todo.has(now)) { e.stopImmediatePropagation(); const to = e.newURL; history.pushState(null, '', e.oldURL); return ask(() => { todo.delete(now); location.href = to; }); }
       settle(); kept.clear(); now = part();
