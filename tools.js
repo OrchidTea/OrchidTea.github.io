@@ -43,7 +43,7 @@ const GROUPS = [
         image: 'assets/i-slide.webp',
         tip: '圖片簡報變成可改字',
         text: '把 NotebookLM 匯出的圖片簡報變成可以改字的 PowerPoint，並去掉右下角看得見的標記。',
-        note: '檔案不會上傳。第一次使用要下載約 46 MB。數字、劑量和標點請核對過再用。',
+        note: '檔案不會上傳，只有你用 AI 修字時，文字才會送到你選的 AI。第一次使用要下載約 46 MB。數字、劑量和標點請核對過再用。',
         links: [
           { text: '開啟工具', href: 'slide-tools/' }
         ]

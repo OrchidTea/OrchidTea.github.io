@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data: https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com; form-action 'none'; base-uri 'none'">
 <title>簡報轉可編輯</title>
-<meta name="description" content="把 NotebookLM 匯出的圖片簡報變成可以編輯的 PowerPoint，檔案只在自己的裝置上處理。">
+<meta name="description" content="把 NotebookLM 匯出的圖片簡報變成可以編輯的 PowerPoint，檔案只在自己的裝置上處理，也可以選擇用 AI 修正認錯的字。">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <link rel="icon" href="../assets/mark.webp"><link rel="apple-touch-icon" href="../assets/mark-180.png">
 <style>
@@ -11,6 +11,7 @@
 @font-face{font-family:Kai;font-weight:900;font-display:swap;src:url(data:font/woff2;base64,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) format("woff2");unicode-range:U+5148,U+7c21,U+7de8,U+88e1}
 @font-face{font-family:Kai;font-weight:900;font-display:swap;src:url(data:font/woff2;base64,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) format("woff2");unicode-range:U+5b58,U+64c7,U+8f2f}
 @font-face{font-family:Kai;font-weight:900;font-display:swap;src:url(data:font/woff2;base64,d09GMgABAAAAAAQMABIAAAAAB6wAAAOuAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGYFeGyAcQgZgP1NUQVQqADQRCAqDHIJpATYCJAMGCwYABCAFg3YHIAwHFyQYBhs1BlGUMMowsp8JNp3aghdhQSDCNg4LAzS20ybm6j47Ik8RfI597ktyQOCB9E0Vgf6qgGhZOUJNvlN3tjy+1Rk+T/+lUGZ0UjWJWT3bt/2bCIK83ZO7KnQCG7GqVYtUHPHUqZo1KBSQ/HlAE8KAhebE2L+WxwTJBaxAtQLX1ybYZCXkDrobmODn7yuF0OkEgAMwmjcWryCg2fMzkoDZyGAnArOJpPCB5kJSEKC5kawUYAYHkmKaOl0DmkFWdOono06uY8i5AYhapxiGOd458aCZ9ceEeWSkJqespU3BFESjxFcX4temaTdJCbTGJoICtQJtsxvY7YGkkTSSRtLaaCNx60v+m6s0kR6kBmBHOBp7MMIISBZL1mrUlurrCuzaDboyp/06yt2YBgQj8PVHnIUTQqvAIAiTUFcHLwsKJAExmqtAQsYgtMAgjFlAUQQHbq2+6syBII5y2TNyNwVtuIcnQNw9bT2hArIwLIBVhQtDg7umJIauXdOXmrx5E8qb9TqhkkfXgtQoVkHqmLK19K6BEameBU2ofHp7Gm7shfDB5fPLx5JdJAE5OJVIx8c6NSQY0rXSvMaWSK3evBnKlo3TZRZQlzqqrLtF0bl0b69zyiYVDp6eB2VzF66RSA03NiA0s7Wa2sr+dWAZYiQ7B35yiMTnt/qJJrxXNTVwMS6PQo9reJov2ifrLUi43B+fYm0u3P4HSUj1M8XXUd0ZK1w62vLshyAg8hkPcwiSq93A8RHqhCodU/jSdxp0l22L2Mq+U7ArSNaxEGHwm1qC9XvumWTr1sLOsc79v0u+PLkiQPyf5kU9lYuUaZfOvnOXTgVJ6JI7YaJSJRM8vF+5jZvoFdpXxJ74gbGLfXBHWsoYAASSL0P31jdje9b+t+b8F76fj/sD/In82Ap66nj+lsMAzRIIyt33nfxXj+F8RbD6I/91iPDc8J62ldpYm9pcgBalDQ0gBWFZGEi63QPZbj3N0g6a7PFMaTYfDn0ROuNMeuooUtygjUkHGQMNnSkDdjeDETJ7LKnisZFp48mSJY0FKpvMhRQItlI1U6pkVDq4z7tlSUUWiC0DHwdZEEdkzvJkyYDwwsfFkyUAG1e2JIgMDBQ0NIYsufLly5XlfCFzmb7BLy3Zc+LLgbMQbBky8aVKQZ552oAbOku8WVNmW38OMjqKO20pGSIRW+/nYMvDHr84ExS0HcFQ7DR1OGcXUyI0y6i+tWrVh6jVL8pj0Qv69zq/mNlRsvkiwsbJKA==) format("woff2");unicode-range:U+62d6}
+@font-face{font-family:Kai;font-weight:900;font-display:swap;src:url(data:font/woff2;base64,d09GMgABAAAAAAOoAAwAAAAABlAAAANbAAIAxQAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPBEICoQkg2UBNgIkAxILDAAEIAWDdgcgDAcbMQXIjsK2bXMmUwzxJYRvPPAce/++LFs08KgqaaCpieONxlHHB1g0juOj+P+ITpvNRSgR2IX8AujTn6rJ5uzz5IMGpIQVyVgvwZx//dg1vFevSAVj3ZTamIJQ3+unR7uf29lJUiPNi9lHukI4lBoaAgQQPMSVAv1jNrBEG9CDoKngBOJwi+7hnBRw8wy/wzr8HwEQ3gskAQGQ4G/qVYgvwiAgDU8NxJHhgFZpw+/+/z8D+A7837khCpBgAWKvswAiAEmgAFwC+AEA4V5ieihKwROJIVEamcGg0Wj00QaVpIpQl1NVyepUxMJ0MiNx4p48foP+9hZAA68V0648g/2rRa0QAwqTvSenLBFeuTIRdfj6JO1g169PbbxKWMSWA+xrVk81afIYrNnL5JKimudoJQcrd+4VTKHSa9t1eEoEfsCOLdRSUFPCCCYjjs+v6GFy17Ph2/s/ev7rbYv/b9eeHRapeOphfTPIP6j/G95wpvOUySOpOWclX7C4CVyR9WXyMutwJVeoyIYyWan1qCRxoqa+ZiEzGad9epXZUkcxt9MrUzB9ZnDFOfkSzaAfy9aI0ndMC1cOz73VIWeZrE2MWtPo3owaUpzfJyknu3teeWpheMHgpqpjqk4JxWrZ8uyxPViHjypKeFhl4/n8dpFVC7L5/UI3DS4rxj53i5bZ8vP92nndtlIyP/orYUj7xSxV8dnOxXc6S4VfF7vx8Dc2Jnj5fr1RUlcoXe5fVj1q2bZEb+0a8f4JpjlM8t1CfeThe1E0gAAQdLTnvfB/NSz7NxnDXgA+qoN92wXa/4XYtVAJEIWTaAzv/XsEEPpEQycUYgKEw8XG4E/MwFaQeI3G3YhOqBsC7FJCJxgUpgCYASCIWinBYRpBMNmmreNBCKo98YjkAe8YQkAPtPO2MaiBXsQaSLBpqWmYKCTQ2/XYPBq1V68Jm1gLXXTRgZWKSvdJlep44GgQtI0hAZ+NLv0XbAWadNJSM2yFfNgCeuiikzqZWmpeOp+vSXNdtQkCQAuo524dmxQ5cqSw1eUSS2fFvI2HXw4v0Yo1obNst9cOu3hZIZWGTYvSqoGhW+M1yRbEw23Vaa0JrJkmPZDmS2PF6j5ESzR55f3nUIPWMNbt/1bQGnxE/4duwI8F) format("woff2");unicode-range:U+41,U+49,U+4fee}
 :root {
   color-scheme: light;
   --ink:#34213f;
@@ -664,13 +665,31 @@ progress{width:100%;height:14px;accent-color:#b3264f;display:block;margin:8px 0 
 .ln>input{width:24px;height:24px;margin:11px 10px}
 .ln input:disabled{opacity:.55}
 .ln .er{display:block;margin-top:2px}
+#cv{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#lens{position:fixed;z-index:20;pointer-events:none;border:3px solid var(--gold);border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 8px 28px #1a0b2a88}
+#lens canvas{display:block}
+#lens span{position:absolute;left:0;bottom:0;background:#4a2a63;color:#fff;font-size:13px;padding:1px 10px;border-radius:0 8px 0 0}
+.ck>select{width:auto;flex:0 1 auto}
+.sent{margin:0;padding:10px 12px;font:15px/1.6 inherit;font-family:inherit}
+.st{margin:0;padding-left:1.4em;display:grid;gap:16px}
+.st p{margin:0 0 8px}
+.st .bar{margin-top:8px}
+.keys{display:flex;flex-wrap:wrap;gap:14px}.panel .keys label{display:block;flex:1 1 220px}.panel .keys .wide{flex-basis:100%}.keys span{display:block;font-weight:700;margin-bottom:4px}
+.panel label.ck{flex-wrap:nowrap}
+#fixes{list-style:none;margin:10px 0 16px;padding:0;max-height:70vh;overflow:auto}
+#fixes li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 8px;align-items:start;border-top:1px solid var(--line);padding:10px 0}
+#fixes input{margin:4px 0 0 4px}
+#fixes p{margin:0}
+#fixes li.done{opacity:.6}
+.chg{font-size:18px;overflow-wrap:anywhere}
+.flag{color:var(--cherry);font-weight:700;font-size:14px;padding-top:2px}
 @media (min-width:960px){.edit{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.see{position:sticky;top:12px}#lines{max-height:62vh;overflow:auto;padding:4px}}
 @media (max-width:959px){.see{position:sticky;top:0;z-index:3;background:var(--card);padding:6px 0 8px}}
 @media (max-width:640px){main button{padding:8px 12px}.nav{gap:6px}#views{gap:6px}#views button{flex:1 1 auto;font-size:15px}main button.go{width:100%}}
 </style></head><body class="work">
 <header><img class="bn" src="banner2.webp" alt=""><canvas id="petals" aria-hidden="true"></canvas>
-<div class="hero"><div><h1><img class="lg" src="icon.svg" alt="">簡報轉可編輯</h1><div class="local">檔案不存在網路空間，只存在這台裝置裡</div></div><img src="girl.webp" alt="銀紫色長髮、紅色眼睛的角色雙手介紹工具"></div></header>
-<script src="../tools.js?v=d1babb2a"></script><script src="../switcher.js?v=7efe8c2a"></script>
+<div class="hero"><div><h1><img class="lg" src="icon.svg" alt="">簡報轉可編輯</h1><div class="local">檔案留在這台裝置，用 AI 修字時才會送出文字</div></div><img src="girl.webp" alt="銀紫色長髮、紅色眼睛的角色雙手介紹工具"></div></header>
+<script src="../tools.js?v=373db536"></script><script src="../switcher.js?v=7efe8c2a"></script>
 <main>
 <div class="box"><label class="drop" id="zone"><b>選擇簡報，或拖到這裡</b><span>NotebookLM（現在叫 Gemini Notebook）匯出的 PDF 或 PPTX，也可以一次選好幾張 PNG、JPG</span><input type="file" id="file" multiple accept=".pdf,.pptx,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"></label>
 <p class="sm">會把圖片裡的字變成能修改的文字，去掉右下角看得見的標記，再存成 PowerPoint。第一次使用要下載約 46 MB 的辨識程式，建議接 Wi-Fi。</p>
@@ -682,21 +701,49 @@ progress{width:100%;height:14px;accent-color:#b3264f;display:block;margin:8px 0 
 <div class="nav"><button type="button" id="prev">上一頁</button><select id="jump" aria-label="選擇頁面"></select><button type="button" id="next">下一頁</button></div>
 <p id="note" class="panel" hidden></p>
 <div class="edit"><div class="see"><canvas id="cv" width="16" height="9" aria-label="這一頁的預覽，點一行字就能修改"></canvas>
-<div class="bar" id="views"><button type="button" data-v="done" aria-pressed="true">成品</button><button type="button" data-v="bare" aria-pressed="false">去字後的底圖</button><button type="button" data-v="orig" aria-pressed="false">原圖</button></div></div>
+<div class="bar" id="views"><button type="button" data-v="done" aria-pressed="true">成品</button><button type="button" data-v="bare" aria-pressed="false">去字後的底圖</button><button type="button" data-v="orig" aria-pressed="false">原圖</button><button type="button" id="glass" aria-pressed="true">放大鏡</button></div>
+<p class="sm">滑鼠移到預覽上，會放大那一塊的原圖。用手機時，手指按著預覽左右移動。</p></div>
 <div class="side"><h2>這一頁的文字</h2><p class="sm">點預覽上的字就會跳到那一行。取消勾選的那行會保留原本的圖片，適合圖案上的字、手寫字和特殊字型。</p>
 <label class="ck" id="dropbox"><input type="checkbox" id="drop" checked>去掉這一頁右下角的標記</label>
 <div id="lines"></div></div></div></div>
+<div class="box" id="ai"><h2>AI 修字</h2>
+<p>AI 會連著前後文，找出可能認錯的字。修改會先列出來給你看，你按了套用才會換上去。</p>
+<p id="aiwait" class="sm">全部頁面處理完就可以用。</p>
+<div id="aibody" class="forms" hidden>
+<div class="panel"><p><b class="warn">用 AI 修字，文字就會離開這台裝置。</b>只送出文字，不會送出圖片和檔案。工具會擋下看起來像證號、電話、信箱或七碼以上號碼的行，但是認不出姓名。簡報裡有病人或同仁的個資、未公開的院內資料，請不要用這個功能。</p></div>
+<label class="ck"><span>要修的範圍</span><select id="scope"><option value="all">全部頁面</option><option value="one">只有目前這一頁</option></select></label>
+<div><p class="sm" id="size"></p><details><summary>看看會送出的文字</summary><pre class="scroll tall mono sent" id="sent" tabindex="0"></pre></details></div>
+<div class="bar" id="ways" role="group" aria-label="選擇修字的方式"><button type="button" data-w="copy" aria-pressed="true">不用金鑰，自己貼給 AI</button><button type="button" data-w="key" aria-pressed="false">用 API 金鑰，直接在這裡修</button></div>
+<div id="wayCopy" class="panel"><ol class="st">
+<li><p>複製文字，裡面已經包含給 AI 的說明。</p><div class="bar" id="copies"></div></li>
+<li><p>貼到 ChatGPT、Claude 或 Gemini 的網頁版送出。用個人帳號的話，先到那個網站的設定裡，關掉用對話訓練模型的選項。</p></li>
+<li><label for="back">把 AI 的回答整段貼回來</label><textarea id="back" rows="5" spellcheck="false" placeholder="1-2｜修改後的文字｜原因"></textarea><div class="bar"><button type="button" id="check" disabled>看修改建議</button></div></li></ol></div>
+<div id="wayKey" class="panel" hidden>
+<p><a class="lead" href="ai-key.html" target="_blank" rel="noopener">還沒有金鑰？看一步一步申請教學</a></p>
+<div class="keys"><label><span>AI 服務</span><select id="prov"><option value="gemini">Google Gemini</option><option value="anthropic">Claude</option><option value="openai">OpenAI</option></select></label>
+<label><span>模型</span><select id="model"></select></label>
+<label class="wide"><span>API 金鑰</span><input type="password" id="key" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div>
+<p class="sm" id="hint"></p>
+<label class="ck"><input type="checkbox" id="keep">在這台電腦記住金鑰（共用電腦不要勾）</label>
+<div class="bar"><button type="button" id="test">測試連線</button><button type="button" id="forget">清除金鑰</button></div>
+<p class="sm">金鑰只會直接送到你選的 AI 服務，不會經過這個網站，也不會寫進簡報。</p>
+<label class="ck"><input type="checkbox" id="agree"><span id="agreeText"></span></label>
+<div class="bar"><button type="button" class="go" id="run">開始 AI 修字</button><button type="button" id="halt" hidden>停止</button></div></div>
+<div id="found" hidden><h3>修改建議</h3><p class="sm" id="tally"></p><p id="lost"></p><ul id="fixes"></ul>
+<div class="bar"><button type="button" class="go" id="apply">套用勾選的修改</button><button type="button" id="undo" hidden>復原剛才的套用</button></div></div></div></div>
 <div class="box"><h2>存成 PowerPoint</h2><p id="sum"></p>
 <label class="ck"><input type="checkbox" id="merge" checked>同一段的幾行合成一個文字框</label>
 <label class="ck"><input type="checkbox" id="parts" checked>把插圖拆成能移動的圖片（底色單純的頁面才做得到）</label>
 <div class="bar"><button type="button" class="go" id="save" disabled>製作 PowerPoint</button></div></div></div>
 <div id="msg" role="status" hidden></div>
+<div id="lens" aria-hidden="true" hidden><canvas id="lenscv" width="1" height="1"></canvas><span>原圖</span></div>
 <section class="safe"><h2>使用前請先看</h2><ul>
 <li><b>數字、劑量和標點一定要核對。</b>國字大多認得準，項目符號、頓號和全形數字比較容易漏或認錯。工具沒把握的行會標出來，但不保證全部抓到。</li>
 <li><b>字型會換成微軟正黑體。</b>原本的手寫字或特殊字型沒辦法照樣變成文字。</li>
 <li><b>花紋複雜的底圖可能會有一點模糊。</b>素色或紙紋的底效果最好。</li>
 <li><b>只處理看得見的標記。</b>Google 的隱形來源標記（SynthID）不會處理。請用在自己做的簡報上，對外使用時照規定說明有用 AI 製作。</li>
-<li>檔案只在這台裝置的瀏覽器裡處理，不會上傳，關掉頁面就會清掉，原檔不會被改到。</li></ul></section></main>
+<li><b>檔案只在這台裝置的瀏覽器裡處理，不會上傳。</b>只有你自己使用 AI 修字時，文字才會送到你選的 AI。關掉頁面，簡報內容就會清掉，原檔不會被改到。</li>
+<li><b>AI 也會改錯。</b>套用之後還是要對照原圖看一遍。</li></ul></section></main>
 <footer>by OrchidTea　<a href="../">回到工具書首頁</a></footer>
-<script src="scene.js?v=3ad8b576"></script><script type="module" src="app.js?v=4e637663"></script>
+<script src="scene.js?v=3ad8b576"></script><script type="module" src="app.js?v=443abc54"></script>
 </body></html>

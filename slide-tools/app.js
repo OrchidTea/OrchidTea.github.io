@@ -1,5 +1,7 @@
 import { open, canvas, needPpt } from './files.js';
 import { group, addSlide } from './core.js';
+import * as AI from './ai.js';
+import { flow } from './fix.js';
 const $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const S = { name: '', pages: [], n: 0, cur: -1, view: 'done', pick: null, job: 0, mark: null };
@@ -34,7 +36,7 @@ async function load(files) {
   const job = ++S.job, alive = () => job === S.job;
   Object.assign(S, { pages: [], n: 0, cur: -1, mark: null, pick: null }); $('work').hidden = true; $('prog').hidden = false; $('err').hidden = true; $('stop').hidden = true; bar(0, '正在讀取檔案…');
   try {
-    const src = await open(files); if (!alive()) return; S.name = src.name; S.n = src.pages.length; S.skipped = src.skipped;
+    const src = await open(files); if (!alive()) return; S.name = src.name; S.n = src.pages.length; S.skipped = src.skipped; AI.reset(); AI.ready();
     let run = await boot(); if (!alive()) return;
     const tell = t => alive() && bar(t.load, t.start ? '下載好了，正在啟動…' : `第一次使用要先下載辨識程式：${Math.round(t.load * 46)}／46 MB`);
     // 有些瀏覽器不讓背景程式下載或啟動辨識：改在網頁裡直接跑一次
@@ -57,7 +59,7 @@ async function load(files) {
 const span = ms => ms < 50000 ? Math.max(5, Math.round(ms / 5000) * 5) + ' 秒' : Math.round(ms / 60000) + ' 分鐘';
 function bar(v, t) { $('pb').value = v; $('pt').textContent = t; }
 function done() {
-  S.halt = false; S.ready = true; head(); const P = S.pages, no = P.filter(p => p.mark && !p.found).map(p => p.i + 1), note = [];
+  S.halt = false; S.ready = true; head(); AI.ready(); const P = S.pages, no = P.filter(p => p.mark && !p.found).map(p => p.i + 1), note = [];
   if (P.length < S.n) note.push(`只處理了前 ${P.length} 頁，下載的檔案也只會有這幾頁。`);
   if (S.skipped?.length) note.push(`第 ${S.skipped.join('、')} 頁沒有整頁圖片，已跳過。`);
   if (!S.mark) note.push('沒有找到右下角的 NotebookLM 或 Gemini Notebook 標記。');
@@ -74,9 +76,9 @@ function head() {
 }
 let pic = null, drawing = 0;
 async function show(i) {
-  const p = S.pages[i]; if (!p) return; S.cur = i; S.pick = null; const k = ++drawing; head();
+  const p = S.pages[i]; if (!p) return; S.cur = i; S.pick = null; const k = ++drawing; head(); lens();
   const [o, c] = await Promise.all([createImageBitmap(p.orig), createImageBitmap(p.clean)]); if (k !== drawing) { o.close?.(); c.close?.(); return; }
-  pic?.o.close?.(); pic?.c.close?.(); pic = { o, c }; list(p); draw();
+  pic?.o.close?.(); pic?.c.close?.(); pic = { o, c }; list(p); draw(); AI.preview();
 }
 function compose(p, o, c) {                          // 去字後的底，加上要留作圖片的字和標記
   const cv = canvas(p.w, p.h), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, p.w, p.h);
@@ -90,7 +92,7 @@ function draw() {
   if (S.view === 'orig') g.drawImage(pic.o, 0, 0, p.w, p.h); else { const b = compose(p, pic.o, pic.c); g.drawImage(b, 0, 0); b.width = 0; }
   if (S.view === 'done') for (const l of p.lines) if (l.on && l.text) word(g, l);
   const l = S.pick; if (l) { const a = l.area, w = Math.max(3, p.w / 400); g.save(); g.translate(a.cx, a.cy); g.rotate(a.a); g.lineWidth = w; g.strokeStyle = '#fff'; g.strokeRect(-a.w / 2 - w, -a.h / 2 - w, a.w + 2 * w, a.h + 2 * w); g.strokeStyle = '#c9184a'; g.setLineDash([w * 4, w * 2]); g.strokeRect(-a.w / 2 - w, -a.h / 2 - w, a.w + 2 * w, a.h + 2 * w); g.restore(); }
-  for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', b.dataset.v === S.view);
+  for (const b of document.querySelectorAll('#views [data-v]')) b.setAttribute('aria-pressed', b.dataset.v === S.view);
 }
 function word(g, l) {                                // 預覽：字寬對齊原本的位置；改過字數就照原字距往右排
   const k = l.ink; g.save(); g.translate(k.cx, k.cy); g.rotate(k.a); g.font = `${l.bold ? 700 : 400} ${l.px}px ${FONT}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
@@ -117,6 +119,18 @@ function hit(e) {
   const p = S.pages[S.cur], r = $('cv').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * p.w, y = (e.clientY - r.top) / r.height * p.h, pad = p.w / 130;
   const l = p.lines.find(l => { const a = l.area, dx = x - a.cx, dy = y - a.cy, c = Math.cos(a.a), s = Math.sin(a.a); return Math.abs(dx * c + dy * s) < a.w / 2 + pad && Math.abs(dy * c - dx * s) < a.h / 2 + pad; });
   if (!l) return; const i = p.lines.indexOf(l), t = l.on ? $('t' + i) : $('k' + i); S.pick = l; draw(); t.focus({ preventScroll: true }); t.closest('.ln').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ---- 放大鏡：不管正在看哪一種預覽，放大的都是原圖 ----
+const ZOOM = 3;
+function lens(e) {
+  const box = $('lens'); if (!e || !pic || $('glass').getAttribute('aria-pressed') !== 'true') { box.hidden = true; return; }
+  const p = S.pages[S.cur], r = $('cv').getBoundingClientRect(), vw = document.documentElement.clientWidth, W = Math.min(380, vw - 24), H = Math.round(W * .5), z = window.devicePixelRatio || 1, c = $('lenscv'), k = p.w / r.width / ZOOM, sw = W * k, sh = H * k, mid = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { box.hidden = true; return; }
+  c.width = Math.round(W * z); c.height = Math.round(H * z); c.style.width = W + 'px'; c.style.height = H + 'px';
+  const x = mid((e.clientX - r.left) / r.width * p.w - sw / 2, 0, Math.max(0, p.w - sw)), y = mid((e.clientY - r.top) / r.height * p.h - sh / 2, 0, Math.max(0, p.h - sh)), f = pic.o.width / p.w, g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(pic.o, x * f, y * f, sw * f, sh * f, 0, 0, c.width, c.height); box.hidden = false;
+  const gap = e.pointerType === 'touch' ? 56 : 26, up = e.clientY - H - gap; box.style.left = mid(e.clientX - W / 2, 8, vw - W - 8) + 'px'; box.style.top = (up > 4 ? up : e.clientY + gap) + 'px';
 }
 
 // ---- 下載 ----
@@ -164,6 +178,13 @@ addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over
 addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over1'); const f = [...e.dataTransfer.files]; if (f.length) { S.ready = false; S.halt = false; stale(); load(f); } });
 $('stop').onclick = () => { S.halt = true; $('stop').hidden = true; };
 $('prev').onclick = () => show(S.cur - 1); $('next').onclick = () => show(S.cur + 1); $('jump').onchange = () => show(+$('jump').value);
-for (const b of document.querySelectorAll('#views button')) b.onclick = () => { S.view = b.dataset.v; draw(); };
+for (const b of document.querySelectorAll('#views [data-v]')) b.onclick = () => { S.view = b.dataset.v; draw(); };
 $('drop').onchange = () => { S.pages[S.cur].drop = $('drop').checked; draw(); };
-$('cv').onclick = hit; $('save').onclick = save; $('work').addEventListener('input', stale); $('work').addEventListener('change', stale);
+$('cv').onpointermove = $('cv').onpointerdown = lens; $('cv').onpointerleave = $('cv').onpointercancel = () => lens(); $('cv').onpointerup = e => { if (e.pointerType !== 'mouse') lens(); }; addEventListener('scroll', () => lens(), { passive: true });
+$('glass').onclick = () => { const b = $('glass'); b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); lens(); };
+$('cv').onclick = hit; $('save').onclick = save; for (const t of ['input', 'change']) $('work').addEventListener(t, e => { if (e.target.closest('#ai')) return; stale(); if (t === 'change') AI.preview(); });
+AI.setup({
+  pages: () => S.pages.filter(Boolean), page: () => S.pages[S.cur], ready: () => !!S.ready, say, put: retext, blocks: p => flow(p.lines),
+  fresh: () => { const p = S.pages[S.cur]; if (p) { list(p); draw(); } head(); stale(); AI.preview(); },
+  go: async (p, l) => { if (S.cur !== p.i) await show(p.i); const i = p.lines.indexOf(l), t = l.on ? $('t' + i) : $('k' + i); S.pick = l; draw(); $('cv').scrollIntoView({ block: 'start' }); t.focus({ preventScroll: true }); t.closest('.ln').scrollIntoView({ block: 'nearest' }); }
+});
