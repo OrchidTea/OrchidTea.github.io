@@ -49,6 +49,17 @@ const GROUPS = [
         ]
       },
       {
+        name: '名冊比對工具',
+        image: 'assets/i-roster.webp',
+        tip: '找出誰還沒有、誰重複',
+        text: '放兩份名單，找出誰還沒上課、誰沒打疫苗，也會列出重複的資料。同名和寫法不同的人會請你確認。',
+        note: '檔案不會上傳。單機版下載後，沒有網路也能用。',
+        links: [
+          { text: '開啟工具', href: 'roster-tools/' },
+          { text: '下載單機版（約 0.3 MB）', href: 'roster-tools/roster-toolbox-offline.html', download: '名冊比對工具_單機版.html' }
+        ]
+      },
+      {
         name: '去個資工具書',
         image: 'assets/i-idcard.webp',
         tip: '個資換成代號，可還原',

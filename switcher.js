@@ -112,7 +112,8 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       'deid-tools/': () => p ? ['l2', 'l3'].some((id, i) => $(id).textContent !== hint[i]) && !($('undone').firstChild && !$('save3')) : seen('setup') && !($('result').firstChild && !$('save1')),
       'qr-tools/': () => full('text') || seen('logorow'),
       'slide-tools/': () => seen('work') || seen('prog'),
-      'media-tools/': () => $('list').childElementCount > 0
+      'media-tools/': () => $('list').childElementCount > 0,
+      'roster-tools/': () => seen('setup')
     }[page]?.() ?? false);
     // 要存幾個檔才算存完：一次做出好幾個檔時，要全部存過，或存成一個 ZIP。
     const need = () => page === 'deid-tools/' ? document.querySelectorAll('#save1,#save2').length || 1 : page === 'pdf-tools/' ? document.querySelectorAll('#mo .fl').length || 1 : page === 'image-tools/' && part() !== 'edit' ? $('list').childElementCount : page === 'media-tools/' ? document.querySelectorAll('#list .fl:not(.bad)').length || 1 : 1;
