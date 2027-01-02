@@ -196,7 +196,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
   const open = (i, name = '', inside = 1) => { here = inside ? name : ''; if (!box) build(); const f = show(i, name); if (!box.open) box.showModal(); f.focus({ preventScroll: true }); };
 
   if (home) home.append(...GROUPS.map((g, i) => {
-    const bits = make('ul', { className: 'bits' }, ...g.tools.map((t, k) => make('li', { style: `--k:${k}` }, make('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => open(i, t.name, 0) }, picture(t), make('b', { textContent: t.name }), t.tip ? make('small', { textContent: t.tip }) : null))));
+    const bits = make('ul', { className: 'bits' }, ...g.tools.map((t, k) => make('li', { style: `--k:${k}` }, (g.direct && t.links[0].href ? (...kids) => make('a', { href: at(t.links[0].href) }, ...kids) : (...kids) => make('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => open(i, t.name, 0) }, ...kids))(picture(t), make('b', { textContent: t.name }), t.tip ? make('small', { textContent: t.tip }) : null))));
     bits.dataset.n = g.tools.length;
     return make('section', { className: 'ban' },
       make('div', { className: 'say' }, make('h2', { textContent: g.title }), make('p', { textContent: g.hint || '' }), make('button', { type: 'button', className: 'tap', 'aria-haspopup': 'dialog', 'aria-label': `${g.title}，選工具`, onclick: () => open(i) }, draw(GRID), '選工具')),

@@ -1,7 +1,8 @@
-/* 畫面在 switcher.js。要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。tip 是首頁圖示下面的短說明，可以不寫。links 的第一個連結是主要按鈕，download 是下載後的檔名，copy 是按下去會複製的文字。 */
+/* 畫面在 switcher.js。要新增工具，在適合的分類裡照同樣格式多加一段就好。圖片用 image，沒有圖片時用 icon（40×40 的線條圖）。tip 是首頁圖示下面的短說明，可以不寫。links 的第一個連結是主要按鈕，分類寫了 direct: true，首頁按工具就直接打開它，不先跳選單；download 是下載後的檔名，copy 是按下去會複製的文字。 */
 const GROUPS = [
   {
     title: '辦公室工具區',
+    direct: true,
     art: 'assets/office.webp',
     hint: '處理 PDF、圖片、影音、簡報和個資，上班常用的都在這裡。',
     tools: [
