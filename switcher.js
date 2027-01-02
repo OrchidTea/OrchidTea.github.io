@@ -15,7 +15,7 @@
 .swbox{--a:#ff9dbd;--g:#f0cf95;--t:#f9eef6;--s:#d9c4e2;--l:#ffffff24;color-scheme:dark;position:fixed;inset:0;margin:auto;width:min(940px,100vw - 32px);height:min(600px,100dvh - 32px);max-width:none;max-height:none;padding:0;border:1px solid #e58fb0;border-radius:20px;overflow:hidden;color:var(--t);background:#1b0b2b;font:17px/1.6 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;box-shadow:0 0 0 5px #ff9dbd1f,0 30px 80px -20px #000}
 .swbox[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .swbox::backdrop{background:#12051fcc}
-.swbox::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#ffffff0a 1px,transparent 1px) 0 0/100% 28px,linear-gradient(90deg,#ffffff0a 1px,transparent 1px) 0 0/28px 100%,radial-gradient(90% 70% at 100% 0,#8a2a5c99,transparent),radial-gradient(80% 80% at 0 100%,#4b2a7c99,transparent)}
+.swbox::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#ffffff0a 1px,transparent 1px) 0 0/100% 28px,linear-gradient(90deg,#ffffff0a 1px,transparent 1px) 0 0/28px 100%,radial-gradient(90% 70% at 100% 0,#8a2a5c99,transparent),radial-gradient(80% 80% at 0 100%,#4b2a7c99,transparent)}
 .swbox .run{position:absolute;top:0;left:0;width:34%;height:2px;background:linear-gradient(90deg,transparent,var(--g),transparent);pointer-events:none}
 .swbox .scan{position:absolute;inset:0 0 auto;height:90px;background:linear-gradient(transparent,#ff9dbd38);border-bottom:1px solid #ffc4d7;pointer-events:none;opacity:0}
 .swbox .top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:10px;align-items:center;padding:14px 14px 12px;border-bottom:1px solid var(--l)}
