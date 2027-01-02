@@ -112,10 +112,11 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       'image-tools/': () => p === 'edit' ? !!$('body').firstChild : $('list').childElementCount > 0,
       'deid-tools/': () => p ? ['l2', 'l3'].some((id, i) => $(id).textContent !== hint[i]) && !($('undone').firstChild && !$('save3')) : seen('setup') && !($('result').firstChild && !$('save1')),
       'qr-tools/': () => full('text') || seen('logorow'),
-      'slide-tools/': () => seen('work') || seen('prog')
+      'slide-tools/': () => seen('work') || seen('prog'),
+      'media-tools/': () => $('list').childElementCount > 0
     }[page]?.() ?? false);
     // 要存幾個檔才算存完：一次做出好幾個檔時，要全部存過，或存成一個 ZIP。
-    const need = () => page === 'deid-tools/' ? document.querySelectorAll('#save1,#save2').length || 1 : page === 'pdf-tools/' ? document.querySelectorAll('#mo .fl').length || 1 : page === 'image-tools/' && part() !== 'edit' ? $('list').childElementCount : 1;
+    const need = () => page === 'deid-tools/' ? document.querySelectorAll('#save1,#save2').length || 1 : page === 'pdf-tools/' ? document.querySelectorAll('#mo .fl').length || 1 : page === 'image-tools/' && part() !== 'edit' ? $('list').childElementCount : page === 'media-tools/' ? document.querySelectorAll('#list .fl:not(.bad)').length || 1 : 1;
     const todo = new Set(), kept = new Set(); let now = part(), going = false;
     const settle = () => { if (!has(now)) todo.delete(now); return todo.size > 0; };
     const stop = e => { if (!going && settle()) { e.preventDefault(); e.returnValue = true; } };
@@ -218,7 +219,7 @@ header.swhd.swhd{--h:clamp(176px,15.5vw,232px);padding:0 max(4vw,16px);backgroun
       const h1 = hero.querySelector('h1'), side = make('div', { className: 'swti' }, h1, ...[...hero.querySelectorAll('.intro,.local,.trial')]);
       if (tool) (h1.querySelector('a') || h1).replaceChildren(picture(tool), tool.name);
       const spots = [[8, 30, 12, -10], [25, 27, 12, 7], [42, 31, 11, -6], [59, 27, 12, 8], [76, 31, 11, -8], [16, 74, 11, 9], [34, 75, 12, -5], [51, 74, 11, 8], [68, 75, 12, -6], [85, 73, 11, 7], [93, 27, 10, 9]];
-      const bits = ['pdf', 'photo', 'qr', 'card', 'slide', 'ledger', 'idcard', 'sign', 'tune', 'cut', 'ai', 'lock'].map(n => `assets/i-${n}.webp`).filter(f => f !== tool?.image).slice(0, spots.length);
+      const bits = ['pdf', 'photo', 'qr', 'card', 'slide', 'ledger', 'idcard', 'sign', 'tune', 'cut', 'ai', 'lock', 'media'].map(n => `assets/i-${n}.webp`).filter(f => f !== tool?.image).slice(0, spots.length);
       hero.replaceChildren(side,
         make('div', { className: 'swpop', 'aria-hidden': 'true' }, ...bits.map((f, k) => { const [x, y, w, r] = spots[k]; return make('span', { style: `--k:${bits.length - k};--x:${x};--y:${y};--w:${w};--r:${r}` }, make('img', { src: at(f), alt: '' })); })),
         back('swme', make('img', { src: at('assets/guide.webp'), alt: '', width: 760, height: 904 }), make('b', { textContent: '回首頁' })));

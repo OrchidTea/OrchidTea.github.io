@@ -1,0 +1,28 @@
+影音轉檔工具使用的開放原始碼元件
+================================
+
+這一頁的轉檔都在瀏覽器裡執行。以下元件沒有修改過內容，只有備援核心改用 gzip 壓縮存放。
+
+1. Mediabunny、@mediabunny/mp3-encoder、@mediabunny/aac-encoder 1.66.8
+   授權：MPL-2.0
+   原始碼：https://github.com/Vanilagy/mediabunny
+   mp3-encoder 內含 LAME（LGPL），原始碼：https://lame.sourceforge.io/
+   aac-encoder 內含 FFmpeg 的 AAC 編碼器（LGPL-2.1-or-later），原始碼：https://ffmpeg.org/
+   檔案：v/mediabunny.js、v/mediabunny-mp3-encoder.*、v/mediabunny-aac-encoder.*
+
+2. 備援核心 @ffmpeg/core 0.13.0（ffmpeg.wasm）
+   授權：GPL-2.0-or-later（內含 x264 等 GPL 元件）
+   原始碼和建置方式：https://github.com/ffmpegwasm/ffmpeg.wasm
+   FFmpeg：https://ffmpeg.org/　x264：https://www.videolan.org/developers/x264.html
+   檔案：v/ffmpeg-core.js、v/ffmpeg-core.bin（ffmpeg-core.wasm 的 gzip 壓縮檔）
+   呼叫這個核心的 worker.js 也以 GPL-2.0-or-later 提供。
+
+3. 標題字型：Noto Serif TC 子集
+   授權：SIL Open Font License 1.1
+   來源：https://fonts.google.com/noto/specimen/Noto+Serif+TC
+
+以上元件都不提供任何保證。授權全文：
+MPL-2.0　https://www.mozilla.org/MPL/2.0/
+GPL-2.0　https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+LGPL-2.1　https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+OFL-1.1　https://openfontlicense.org/

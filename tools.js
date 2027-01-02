@@ -3,7 +3,7 @@ const GROUPS = [
   {
     title: '辦公室工具區',
     art: 'assets/office.webp',
-    hint: '處理 PDF、圖片、簡報和個資，上班常用的都在這裡。',
+    hint: '處理 PDF、圖片、影音、簡報和個資，上班常用的都在這裡。',
     tools: [
       {
         name: 'PDF 工具書',
@@ -36,6 +36,16 @@ const GROUPS = [
         links: [
           { text: '開啟工具', href: 'image-tools/' },
           { text: '下載單機版（約 2.5 MB）', href: 'image-tools/image-toolbox-offline.html', download: '圖片工具書_單機版.html' }
+        ]
+      },
+      {
+        name: '影音轉檔工具',
+        image: 'assets/i-media.webp',
+        tip: '轉成 MP4、MP3 並壓縮',
+        text: 'MKV、MOV、AVI、WMV 等影片可以轉成 MP4，WAV、FLAC、M4A 等音樂可以轉成 MP3，順便把檔案變小，不用另外裝解碼器就能播放。',
+        note: '檔案不會上傳。比較少見的格式第一次要下載約 12 MB 的備援核心，轉檔也會比較慢。',
+        links: [
+          { text: '開啟工具', href: 'media-tools/' }
         ]
       },
       {

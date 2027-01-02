@@ -7,6 +7,7 @@
 - `index.html`：首頁。最下面的「私人區」連到只有我能開的 Claude 頁面，這裡不放那一頁的內容。
 - `pdf-tools/`：PDF 工具書。檔案只在使用者自己的瀏覽器裡處理，不會上傳。
 - `pdf-tools/pdf-toolbox-offline.html`：單機版，下載後用 Edge 或 Chrome 開啟，不需要網路。
+- `media-tools/`：影音轉檔工具，影片轉成 MP4、音樂轉成 MP3 並壓縮。檔案不會上傳。用到的開放原始碼元件寫在 `media-tools/LICENSES.txt`。
 - `slide-tools/`：簡報轉可編輯，把 NotebookLM 匯出的圖片簡報變成可以編輯的 PowerPoint。檔案不會上傳。
 - `deid-tools/`：去個資工具書，把檔案裡的個資換成代號或假資料，之後可以還原。檔案不會上傳。
 - `qr-tools/`：QR code 產生器，可以加 logo、選大小和格式。內容不會上傳。
